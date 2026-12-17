@@ -12,7 +12,7 @@ interface Props {
   /** Name of the person shown; falls back to the busiest */
   selected: string
   onSelect: (name: string) => void
-  onRename: (from: string, to: string) => void
+  onRename: (from: string, to: string) => Promise<boolean>
   onToggle: (demandId: number, done: boolean) => void
   onOpen: (projectId: number) => void
 }
@@ -71,9 +71,8 @@ function Detail({ person, today, onSelect, onRename, onToggle, onOpen }: DetailP
             aria-label="Name"
             value={person.name}
             required
-            onCommit={(name) => {
-              onRename(person.name, name)
-              onSelect(name.trim())
+            onCommit={async (name) => {
+              if (await onRename(person.name, name)) onSelect(name.trim())
             }}
             className="-ml-[9px] h-10 rounded-lg border border-transparent bg-transparent px-2 text-[22px] font-bold hover:border-input"
           />

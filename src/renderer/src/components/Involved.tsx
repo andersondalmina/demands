@@ -7,7 +7,7 @@ import { Button, inputClass, labelClass } from './ui'
 const fold = (name: string) => name.trim().toLowerCase()
 
 /** People involved besides the owner, with suggestions from the project's demands. */
-export function Involved({ project, onChange }: { project: ProjectDetail; onChange: (involved: string[]) => void }) {
+export function Involved({ project, onChange }: { project: ProjectDetail; onChange: (involved: string[]) => Promise<boolean> }) {
   const [name, setName] = useState('')
   const taken = new Set([project.owner, ...project.involved].map(fold))
 
@@ -17,12 +17,13 @@ export function Involved({ project, onChange }: { project: ProjectDetail; onChan
     if (key && !taken.has(key)) suggestions.set(key, d.owner.trim())
   }
 
-  const add = (value: string) => {
-    if (value.trim() && !taken.has(fold(value))) onChange([...project.involved, value.trim()])
-  }
-  const submit = () => {
-    add(name)
-    setName('')
+  /** Resolves to false when the change could not be saved. Names already listed count as added. */
+  const add = (value: string) =>
+    value.trim() && !taken.has(fold(value)) ? onChange([...project.involved, value.trim()]) : Promise.resolve(true)
+
+  const submit = async () => {
+    const sent = name
+    if (await add(sent)) setName((current) => (current === sent ? '' : current))
   }
 
   return (
@@ -32,7 +33,7 @@ export function Involved({ project, onChange }: { project: ProjectDetail; onChan
         <span key={person} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card pl-[3px] pr-0.5 text-xs font-medium">
           <Avatar name={person} />
           {person}
-          <Button variant="ghost" size="round" aria-label={`Remove ${person}`} onClick={() => onChange(project.involved.filter((n) => n !== person))}>
+          <Button variant="ghost" size="round" aria-label={`Remove ${person}`} onClick={() => void onChange(project.involved.filter((n) => n !== person))}>
             <Icon name="close" size={12} strokeWidth={2.5} />
           </Button>
         </span>
@@ -42,7 +43,7 @@ export function Involved({ project, onChange }: { project: ProjectDetail; onChan
         className="relative inline-flex items-center"
         onSubmit={(e) => {
           e.preventDefault()
-          submit()
+          void submit()
         }}
       >
         <Avatar name={name} className="absolute left-1" />
@@ -59,7 +60,7 @@ export function Involved({ project, onChange }: { project: ProjectDetail; onChan
         </Button>
       </form>
       {[...suggestions.values()].map((person) => (
-        <Button key={person} variant="ghost" size="xs" title="Responsible for a demand in this project" onClick={() => add(person)} className="text-brand">
+        <Button key={person} variant="ghost" size="xs" title="Responsible for a demand in this project" onClick={() => void add(person)} className="text-brand">
           + {person}
         </Button>
       ))}

@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { dayNumber, isoOfDay, shortDate, todayNumber } from '../shared/dates'
+import { DATE_RANGE_ERROR, dayNumber, isAllowedDate, isoOfDay, shortDate, todayNumber } from '../shared/dates'
 import {
   DEFAULT_DESCRIPTION,
   STATUSES,
@@ -64,6 +64,11 @@ function requireText(value: string): string {
   const text = value.trim()
   if (!text) throw new Error('Text is required')
   return text
+}
+
+function requireDate(iso: string): string {
+  if (!isAllowedDate(iso)) throw new Error(DATE_RANGE_ERROR)
+  return iso
 }
 
 const toProject = (row: Row) => ({ ...row, involved: JSON.parse(row.involved as string), archived: row.archived === 1 })
@@ -170,6 +175,8 @@ export class Store {
     if (patch.status !== undefined && !STATUSES.includes(patch.status)) {
       throw new Error(`Invalid status: ${patch.status}`)
     }
+    if (patch.start !== undefined) requireDate(patch.start)
+    if (patch.due !== undefined) requireDate(patch.due)
     const before = this.getProject(id)
     if (!before) return
     const columns = PATCHABLE.filter((key) => patch[key] !== undefined && toSql(patch[key]) !== toSql(before[key]))
@@ -226,10 +233,10 @@ export class Store {
     const { position } = this.db
       .prepare('SELECT COALESCE(MAX(position), 0) + 1 AS position FROM demands WHERE project_id = ?')
       .get(projectId) as { position: number }
-    const demand = { projectId, text: body, owner: owner.trim(), due, done: false, position }
+    const demand = { projectId, text: body, owner: owner.trim(), due: requireDate(due), done: false, position }
     const { lastInsertRowid } = this.db
       .prepare('INSERT INTO demands (project_id, text, owner, due, position) VALUES (?, ?, ?, ?, ?)')
-      .run(projectId, demand.text, demand.owner, due, position)
+      .run(projectId, demand.text, demand.owner, demand.due, position)
     this.touch(projectId)
     return { id: Number(lastInsertRowid), ...demand }
   }
@@ -245,6 +252,7 @@ export class Store {
     const clean: DemandPatch = { ...patch }
     if (clean.text !== undefined) clean.text = requireText(clean.text)
     if (clean.owner !== undefined) clean.owner = clean.owner.trim()
+    if (clean.due !== undefined) requireDate(clean.due)
     const columns = DEMAND_PATCHABLE.filter((key) => clean[key] !== undefined && clean[key] !== before[key])
     if (columns.length === 0) return
 

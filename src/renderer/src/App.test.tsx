@@ -223,6 +223,97 @@ describe('App', () => {
     await waitFor(async () => expect((await api.listProjects())[0].demands[0].done).toBe(true))
   })
 
+  it('keeps the rest of the window out of reach while the delete dialog is open', async () => {
+    await openApp()
+    await createProject('Temp')
+    const shell = screen.getByRole('main').parentElement!
+    expect(shell).not.toHaveAttribute('inert')
+
+    await user.click(screen.getByRole('button', { name: 'Delete project' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    expect(shell).toHaveAttribute('inert')
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(shell).not.toHaveAttribute('inert')
+    expect(await api.listProjects()).toHaveLength(1)
+  })
+
+  it('keeps showing the project you archive, even one shown before you picked any', async () => {
+    for (const title of ['Other', 'Shown']) {
+      const { id } = await api.createProject()
+      await api.updateProject(id, { title })
+    }
+    render(<App api={api} />)
+    expect(await screen.findByLabelText('Project title')).toHaveValue('Shown')
+
+    await user.click(screen.getByRole('button', { name: 'Archive' }))
+    expect(await screen.findByText('This project is archived')).toBeInTheDocument()
+    expect(screen.getByLabelText('Project title')).toHaveValue('Shown')
+  })
+
+  it('undoes several deletions one at a time, newest first', async () => {
+    const { id } = await api.createProject()
+    for (const text of ['a', 'b', 'c']) await api.addDemand(id, text, '')
+    render(<App api={api} />)
+    const texts = async () => (await api.listProjects())[0].demands.map((d) => d.text)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete: a' }))
+    await screen.findByText('Deleted demand “a”')
+    await user.click(screen.getByRole('button', { name: 'Delete: b' }))
+    await screen.findByText('Deleted demand “b”')
+    expect(await texts()).toEqual(['c'])
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await screen.findByText('Deleted demand “a”')
+    await waitFor(async () => expect(await texts()).toEqual(['b', 'c']))
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(async () => expect(await texts()).toEqual(['a', 'b', 'c']))
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('keeps your text and says so when a change cannot be saved', async () => {
+    const { id } = await api.createProject()
+    await api.updateProject(id, { title: 'Portal' })
+    await api.addUpdate(id, 'Draft')
+    const fail = async () => {
+      throw new Error("Error invoking remote method 'api:x': Error: disk full")
+    }
+    Object.assign(api, { addUpdate: fail, addDemand: fail, editUpdate: fail, updateProject: fail })
+    const dismiss = () => user.click(screen.getByRole('button', { name: 'Dismiss error' }))
+    render(<App api={api} />)
+
+    await user.type(await screen.findByLabelText('Write an update'), 'Vendor confirmed')
+    await user.click(screen.getByRole('button', { name: 'Post update' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Couldn’t save your change')
+    expect(alert).toHaveTextContent('disk full')
+    expect(screen.getByLabelText('Write an update')).toHaveValue('Vendor confirmed')
+    expect(screen.getByText('Not saved')).toBeInTheDocument()
+
+    await dismiss()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('Saved')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('New demand'), 'Call vendor{enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('disk full')
+    expect(screen.getByLabelText('New demand')).toHaveValue('Call vendor')
+
+    await dismiss()
+    await user.type(screen.getByLabelText('Add a person involved'), 'Bia{enter}')
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('Add a person involved')).toHaveValue('Bia')
+
+    await dismiss()
+    await user.click(screen.getByRole('button', { name: 'Edit update: Draft' }))
+    await user.type(screen.getByLabelText('Edit update'), ' v2')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('Edit update')).toHaveValue('Draft v2')
+  })
+
   it('toggles and remembers the dark theme', async () => {
     await openApp()
     const toggle = screen.getByRole('switch', { name: 'Dark mode' })

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { dayNumber, shortDate } from '@shared/dates'
-import type { ProjectDetail } from '@shared/types'
+import type { Demand, ProjectDetail } from '@shared/types'
 import { visibleProjects, weekItems } from './projects'
-import { shouldRemind } from './reminder'
+import { reminderMessage, shouldRemind } from './reminder'
 import { dueInfo, schedule } from './schedule'
-import { timelineLayout } from './timeline'
+import { FUTURE_DAYS, isOnTimeline, PAST_DAYS, timelineLayout } from './timeline'
 
 const today = dayNumber('2026-12-17')!
 const project = (patch: Partial<ProjectDetail>): ProjectDetail => ({
@@ -37,6 +37,7 @@ describe('project lists', () => {
   })
   it('keeps only work due within a week for This week', () => {
     expect(weekItems(list, today).map((i) => i.project.title)).toEqual(['Soon'])
+    expect(weekItems([project({ status: 'Done', due: '2026-12-18' })], today)).toEqual([])
   })
 })
 
@@ -48,6 +49,54 @@ describe('timelineLayout', () => {
     expect(layout.bars[0].x).toBe((layout.bars[0].start - layout.first) * 16)
     expect(layout.bars[0].width).toBe(32)
     expect(shortDate(layout.bars[0].start)).toBe('Dec 14')
+  })
+})
+
+describe('timeline limits', () => {
+  const typo = project({ id: 1, start: '0202-12-01', due: '2026-12-20' })
+  const farAway = project({ id: 2, start: '2040-01-01', due: '2040-02-01' })
+  const endless = project({ id: 3, start: '2026-12-01', due: '2099-12-31' })
+  // The window, plus up to a week to start on a Monday, two weeks of margin and rounding to whole weeks.
+  const maxWidth = (PAST_DAYS + FUTURE_DAYS + 30) * 16
+
+  it('cuts bars that run far into the past or future at the chart edges', () => {
+    const layout = timelineLayout([typo, endless], 'weeks', today)
+    expect(layout.width).toBeLessThanOrEqual(maxWidth)
+    const [cut, long] = layout.bars
+    expect(cut).toMatchObject({ x: 0, start: dayNumber('0202-12-01') }) // the label still shows the real dates
+    expect(long.x + long.width).toBeLessThanOrEqual(layout.width)
+  })
+
+  it('lists projects dated wholly outside the chart instead of drawing them', () => {
+    const layout = timelineLayout([farAway, typo], 'months', today)
+    expect(layout.bars.map((b) => b.project.id)).toEqual([1])
+    expect(layout.outside.map((p) => p.id)).toEqual([2])
+    expect(isOnTimeline(typo, today)).toBe(true)
+    expect(isOnTimeline(farAway, today)).toBe(false)
+    expect(isOnTimeline(project({ start: '2026-12-01', due: '' }), today)).toBe(false)
+  })
+})
+
+describe('reminderMessage', () => {
+  const demand = (id: number, text: string, due: string, done = false): Demand => ({ id, projectId: 1, text, owner: '', due, done, position: id })
+
+  it('counts what is due today or overdue and names the first three', () => {
+    const p = project({
+      title: 'Portal',
+      due: '2026-12-17',
+      demands: [
+        demand(1, 'Late', '2026-12-15'),
+        demand(2, 'Call', '2026-12-17'),
+        demand(3, 'Email', '2026-12-17'),
+        demand(4, 'Tomorrow', '2026-12-18'),
+        demand(5, 'Finished', '2026-12-16', true)
+      ]
+    })
+    expect(reminderMessage([p], today)).toEqual({ count: 4, title: '3 due today · 1 overdue', body: 'Late · Call · Email' })
+  })
+
+  it('says when nothing is due', () => {
+    expect(reminderMessage([], today)).toEqual({ count: 0, title: '0 due today · 0 overdue', body: 'Nothing due today.' })
   })
 })
 

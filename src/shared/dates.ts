@@ -16,9 +16,24 @@ export const todayNumber = (now: Date = new Date()) => Date.UTC(now.getFullYear(
 
 export const isoOfDay = (day: number) => dateOfDay(day).toISOString().slice(0, 10)
 
-export function shortDate(day: number): string {
+/** "Dec 27". Given `today`, adds the year when it differs from today's: "Jan 6, 2027". */
+export function shortDate(day: number, today?: number): string {
   const date = dateOfDay(day)
-  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`
+  const label = `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`
+  const year = date.getUTCFullYear()
+  return today === undefined || year === dateOfDay(today).getUTCFullYear() ? label : `${label}, ${String(year).padStart(4, '0')}`
 }
 
 export const weekdayDate = (day: number) => `${WEEKDAYS[dateOfDay(day).getUTCDay()]}, ${shortDate(day)}`
+
+/** The dates the app accepts. Catches mistyped years such as 0202 or 20266. */
+export const MIN_DATE = '1970-01-01'
+export const MAX_DATE = '2099-12-31'
+export const DATE_RANGE_ERROR = `Dates must be between ${MIN_DATE.slice(0, 4)} and ${MAX_DATE.slice(0, 4)}`
+
+/** True for '' (no date) or a real calendar date within the accepted range. */
+export function isAllowedDate(iso: string): boolean {
+  if (iso === '') return true
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < MIN_DATE || iso > MAX_DATE) return false
+  return isoOfDay(dayNumber(iso)!) === iso
+}

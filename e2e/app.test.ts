@@ -59,5 +59,28 @@ describe('Electron app', () => {
     expect(await again.getByLabel('Responsible for Export list').inputValue()).toBe('Bruno Lima')
     await again.getByRole('list', { name: 'Updates' }).getByText('Kickoff done').waitFor()
     await again.getByRole('heading', { name: 'Goal' }).waitFor()
+
+    // The timeline opens on today, even when a project started long ago.
+    const daysFromToday = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv')
+    const due = again.getByLabel('Due date', { exact: true })
+    for (const [field, value] of [[again.getByLabel('Start date', { exact: true }), daysFromToday(-700)], [due, daysFromToday(10)]] as const) {
+      await field.fill(value)
+      await field.press('Enter')
+    }
+    await again.getByText(/^Due date set to/).waitFor()
+    const views = again.getByRole('navigation', { name: 'Views' })
+    await views.getByRole('button', { name: /Timeline/ }).click()
+    const chart = (await again.getByRole('region', { name: 'Project timeline' }).boundingBox())!
+    const today = (await again.getByText('Today', { exact: true }).boundingBox())!
+    expect(today.x).toBeGreaterThan(chart.x + 240)
+    expect(today.x + today.width).toBeLessThan(chart.x + chart.width)
+    await views.getByRole('button', { name: /Projects/ }).click()
+
+    // A rejected change is reported with the main process's own reason.
+    await due.fill('2150-01-01')
+    await due.press('Enter')
+    await again.getByRole('alert').getByText('Dates must be between 1970 and 2099').waitFor()
+    await again.getByText('Not saved').waitFor()
+    expect(await due.inputValue()).toBe('2150-01-01')
   })
 })

@@ -3,7 +3,7 @@ import type { Demand, DemandsApi, ProjectUpdate } from '@shared/types'
 import { Demands } from './components/Demands'
 import { Description } from './components/Description'
 import { Icon } from './components/Icon'
-import { ConfirmDialog, NotificationPreview, UndoToast } from './components/Overlays'
+import { ConfirmDialog, ErrorAlert, NotificationPreview, Toasts, UndoToast } from './components/Overlays'
 import { PeopleView } from './components/PeopleView'
 import { ProjectHeader } from './components/ProjectHeader'
 import { Sidebar, type View } from './components/Sidebar'
@@ -19,13 +19,13 @@ import { allNames, titleOf, visibleProjects, type Filter, type Sort } from './li
 import { reminderMessage } from './lib/reminder'
 import type { Zoom } from './lib/timeline'
 
-interface Toast {
+interface Deletion {
   text: string
-  restore: () => Promise<void>
+  restore: () => Promise<unknown>
 }
 
 export function App({ api }: { api: DemandsApi }) {
-  const { loaded, projects, selected, select, write } = useProjects(api)
+  const { loaded, projects, selected, select, write, problem, dismissProblem } = useProjects(api)
   const { theme, toggle } = useTheme()
   const today = useToday()
   const reminder = useReminder(api)
@@ -37,17 +37,19 @@ export function App({ api }: { api: DemandsApi }) {
   const [zoom, setZoom] = useState<Zoom>('weeks')
   const [person, setPerson] = useState('')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [toast, setToast] = useState<Toast | null>(null)
+  const [deletions, setDeletions] = useState<Deletion[]>([])
   const [preview, setPreview] = useState(false)
   const main = useRef<HTMLElement>(null)
 
   const visible = visibleProjects(projects, filter, query, sort)
+  const lastDeletion = deletions.at(-1)
 
+  // The offer to undo ends 8 seconds after the last deletion or undo.
   useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), 8000)
+    if (deletions.length === 0) return
+    const timer = setTimeout(() => setDeletions([]), 8000)
     return () => clearTimeout(timer)
-  }, [toast])
+  }, [deletions])
 
   useEffect(() => {
     if (!preview) return
@@ -66,22 +68,21 @@ export function App({ api }: { api: DemandsApi }) {
   }
 
   const create = async () => {
-    await write(async () => select((await api.createProject()).id))
+    if (!(await write(async () => select((await api.createProject()).id)))) return
     setView('projects')
     setFilter('all')
     setQuery('')
   }
 
-  /** Deletes right away and offers to put it back. */
-  const remove = async (text: string, run: () => Promise<void>, restore: () => Promise<void>) => {
-    await write(run)
-    setToast({ text, restore })
+  /** Deletes right away. Deletions can be undone one at a time, newest first, while the message shows. */
+  const remove = async (text: string, run: () => Promise<unknown>, restore: () => Promise<unknown>) => {
+    if (await write(run)) setDeletions((list) => [...list, { text, restore }])
   }
 
   const undo = () => {
-    if (!toast) return
-    setToast(null)
-    void write(toast.restore)
+    if (!lastDeletion) return
+    setDeletions((list) => list.slice(0, -1))
+    void write(lastDeletion.restore)
   }
 
   const deleteProject = () => {
@@ -161,7 +162,8 @@ export function App({ api }: { api: DemandsApi }) {
                 key={`header-${selected.id}`}
                 project={selected}
                 today={today}
-                onPatch={(patch) => void write(() => api.updateProject(selected.id, patch))}
+                saved={!problem}
+                onPatch={(patch) => write(() => api.updateProject(selected.id, patch))}
                 onDelete={() => setConfirmingDelete(true)}
                 onShowTimeline={() => setView('timeline')}
               />
@@ -176,7 +178,7 @@ export function App({ api }: { api: DemandsApi }) {
                     key={`demands-${selected.id}`}
                     demands={selected.demands}
                     today={today}
-                    onAdd={(text, owner, due) => void write(() => api.addDemand(selected.id, text, owner, due))}
+                    onAdd={(text, owner, due) => write(() => api.addDemand(selected.id, text, owner, due))}
                     onUpdate={(id, patch) => void write(() => api.updateDemand(id, patch))}
                     onMove={(id, direction) => void write(() => api.moveDemand(id, direction))}
                     onDelete={deleteDemand}
@@ -185,8 +187,8 @@ export function App({ api }: { api: DemandsApi }) {
                 <Updates
                   key={`updates-${selected.id}`}
                   updates={selected.updates}
-                  onPost={(text) => void write(() => api.addUpdate(selected.id, text))}
-                  onEdit={(id, text) => void write(() => api.editUpdate(id, text))}
+                  onPost={(text) => write(() => api.addUpdate(selected.id, text))}
+                  onEdit={(id, text) => write(() => api.editUpdate(id, text))}
                   onDelete={deleteUpdate}
                 />
               </div>
@@ -214,7 +216,7 @@ export function App({ api }: { api: DemandsApi }) {
               today={today}
               selected={person}
               onSelect={setPerson}
-              onRename={(from, to) => void write(() => api.renamePerson(from, to))}
+              onRename={(from, to) => write(() => api.renamePerson(from, to))}
               onToggle={(id, done) => void write(() => api.updateDemand(id, { done }))}
               onOpen={open}
             />
@@ -227,7 +229,10 @@ export function App({ api }: { api: DemandsApi }) {
           “{titleOf(selected)}” and its demands and updates will be removed. You can undo right after deleting.
         </ConfirmDialog>
       )}
-      {toast && <UndoToast text={toast.text} onUndo={undo} onClose={() => setToast(null)} />}
+      <Toasts>
+        {problem && <ErrorAlert title={problem.title} detail={problem.detail} onClose={dismissProblem} />}
+        {lastDeletion && <UndoToast text={lastDeletion.text} onUndo={undo} onClose={() => setDeletions([])} />}
+      </Toasts>
       {preview && <NotificationPreview time={reminder.time} {...reminderMessage(projects, today)} onClose={() => setPreview(false)} />}
     </>
   )

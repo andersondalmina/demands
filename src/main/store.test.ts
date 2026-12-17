@@ -227,3 +227,28 @@ describe('Store migration', () => {
     rmSync(dir, { recursive: true })
   })
 })
+
+describe('Store dates', () => {
+  it('accepts real dates from 1970 to 2099, and no date', () => {
+    const { id } = store.createProject()
+    store.updateProject(id, { start: '1970-01-01', due: '2099-12-31' })
+    store.updateProject(id, { start: '' })
+    expect(store.getProject(id)).toMatchObject({ start: '', due: '2099-12-31' })
+  })
+
+  it.each(['0202-12-01', '20266-01-01', '1969-12-31', '2100-01-01', '2026-02-30', '2026-1-5', 'soon'])(
+    'rejects %s wherever a date is saved',
+    (bad) => {
+      const { id } = store.createProject()
+      const demand = store.addDemand(id, 'task', '', '2026-12-20')
+      const error = 'Dates must be between 1970 and 2099'
+      expect(() => store.updateProject(id, { start: bad })).toThrow(error)
+      expect(() => store.updateProject(id, { title: 'kept?', due: bad })).toThrow(error)
+      expect(() => store.addDemand(id, 'other', '', bad)).toThrow(error)
+      expect(() => store.updateDemand(demand.id, { due: bad })).toThrow(error)
+      const p = store.getProject(id)!
+      expect(p.title).toBe('')
+      expect(p.demands.map((d) => d.due)).toEqual(['2026-12-20'])
+    }
+  )
+})

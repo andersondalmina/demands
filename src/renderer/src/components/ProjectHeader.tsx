@@ -1,3 +1,4 @@
+import { MAX_DATE, MIN_DATE } from '@shared/dates'
 import { STATUSES, type ProjectDetail, type ProjectPatch, type Status } from '@shared/types'
 import { progressLabel } from '../lib/format'
 import { schedule, TONE } from '../lib/schedule'
@@ -11,7 +12,9 @@ import { Badge, Button, Dot, inputClass, labelClass, Select } from './ui'
 interface Props {
   project: ProjectDetail
   today: number
-  onPatch: (patch: ProjectPatch) => void
+  /** False after a change failed to save */
+  saved: boolean
+  onPatch: (patch: ProjectPatch) => Promise<boolean>
   onDelete: () => void
   onShowTimeline: () => void
 }
@@ -19,7 +22,7 @@ interface Props {
 const field = 'flex flex-col gap-1.5'
 const control = `${inputClass} h-8 bg-card text-[13px]`
 
-export function ProjectHeader({ project, today, onPatch, onDelete, onShowTimeline }: Props) {
+export function ProjectHeader({ project, today, saved, onPatch, onDelete, onShowTimeline }: Props) {
   const done = project.demands.filter((d) => d.done).length
   const total = project.demands.length
   const percent = total ? Math.round((done * 100) / total) : 0
@@ -35,15 +38,22 @@ export function ProjectHeader({ project, today, onPatch, onDelete, onShowTimelin
           placeholder="Project title"
           className="-ml-[9px] h-11 min-w-60 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-2xl font-bold tracking-tight hover:border-input"
         />
-        <Badge className="border-border text-muted-foreground">
-          <Icon name="check" size={12} strokeWidth={2.5} />
-          Saved
-        </Badge>
+        {saved ? (
+          <Badge className="border-border text-muted-foreground">
+            <Icon name="check" size={12} strokeWidth={2.5} />
+            Saved
+          </Badge>
+        ) : (
+          <Badge className="border-destructive text-destructive">
+            <Icon name="close" size={12} strokeWidth={2.5} />
+            Not saved
+          </Badge>
+        )}
         <Button variant="outline" size="sm" onClick={onShowTimeline}>
           <Icon name="timeline" />
           Timeline
         </Button>
-        <Button variant="outline" size="sm" onClick={() => onPatch({ archived: !project.archived })}>
+        <Button variant="outline" size="sm" onClick={() => void onPatch({ archived: !project.archived })}>
           <Icon name="archive" />
           {project.archived ? 'Unarchive' : 'Archive'}
         </Button>
@@ -57,7 +67,7 @@ export function ProjectHeader({ project, today, onPatch, onDelete, onShowTimelin
           <span className={labelClass}>Status</span>
           <span className="relative flex">
             <Dot className={`pointer-events-none absolute left-2.5 top-3 z-10 ${STATUS_STYLE[project.status].dot}`} />
-            <Select className="h-8 w-[140px] pl-[26px] text-[13px]" value={project.status} onChange={(e) => onPatch({ status: e.target.value as Status })}>
+            <Select className="h-8 w-[140px] pl-[26px] text-[13px]" value={project.status} onChange={(e) => void onPatch({ status: e.target.value as Status })}>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -75,11 +85,11 @@ export function ProjectHeader({ project, today, onPatch, onDelete, onShowTimelin
         </label>
         <label className={field}>
           <span className={labelClass}>Start date</span>
-          <CommitInput type="date" value={project.start} onCommit={(start) => onPatch({ start })} className={`${control} w-[150px]`} />
+          <CommitInput type="date" min={MIN_DATE} max={MAX_DATE} value={project.start} onCommit={(start) => onPatch({ start })} className={`${control} w-[150px]`} />
         </label>
         <label className={field}>
           <span className={labelClass}>Due date</span>
-          <CommitInput type="date" value={project.due} onCommit={(due) => onPatch({ due })} className={`${control} w-[150px]`} />
+          <CommitInput type="date" min={MIN_DATE} max={MAX_DATE} value={project.due} onCommit={(due) => onPatch({ due })} className={`${control} w-[150px]`} />
         </label>
         <div className={`${field} min-w-[180px] flex-1`}>
           <span className={`${labelClass} flex justify-between gap-2`}>

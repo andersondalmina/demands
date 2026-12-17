@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MAX_DATE, MIN_DATE } from '@shared/dates'
 import type { Demand, DemandPatch } from '@shared/types'
 import { progressLabel } from '../lib/format'
 import { dueInfo, TONE } from '../lib/schedule'
@@ -10,7 +11,7 @@ import { Button, Card, Checkbox, inputClass } from './ui'
 interface Props {
   demands: Demand[]
   today: number
-  onAdd: (text: string, owner: string, due: string) => void
+  onAdd: (text: string, owner: string, due: string) => Promise<boolean>
   onUpdate: (id: number, patch: DemandPatch) => void
   onMove: (id: number, direction: -1 | 1) => void
   onDelete: (demand: Demand) => void
@@ -21,6 +22,13 @@ export function Demands({ demands, today, onAdd, onUpdate, onMove, onDelete }: P
   const [owner, setOwner] = useState('')
   const [due, setDue] = useState('')
   const done = demands.filter((d) => d.done).length
+
+  /** Clears the text only once it is saved, and only if it was not changed meanwhile. */
+  const add = async () => {
+    const sent = text
+    if (!sent.trim()) return
+    if (await onAdd(sent, owner, due)) setText((current) => (current === sent ? '' : current))
+  }
 
   return (
     <Card title="Who does what" description={`${demands.length - done} open · ${progressLabel(done, demands.length)}`}>
@@ -41,6 +49,8 @@ export function Demands({ demands, today, onAdd, onUpdate, onMove, onDelete }: P
               />
               <CommitInput
                 type="date"
+                min={MIN_DATE}
+                max={MAX_DATE}
                 aria-label={`Due date for ${d.text}`}
                 value={d.due}
                 onCommit={(value) => onUpdate(d.id, { due: value })}
@@ -77,13 +87,11 @@ export function Demands({ demands, today, onAdd, onUpdate, onMove, onDelete }: P
         className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3.5"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!text.trim()) return
-          onAdd(text, owner, due)
-          setText('')
+          void add()
         }}
       >
         <input aria-label="New demand" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a demand…" className={`${inputClass} h-8 min-w-0 flex-[1_1_200px] bg-transparent text-[13px]`} />
-        <input type="date" aria-label="Due date for the new demand" value={due} onChange={(e) => setDue(e.target.value)} className={`${inputClass} h-8 w-[140px] bg-transparent text-xs`} />
+        <input type="date" min={MIN_DATE} max={MAX_DATE} aria-label="Due date for the new demand" value={due} onChange={(e) => setDue(e.target.value)} className={`${inputClass} h-8 w-[140px] bg-transparent text-xs`} />
         <span className="relative inline-flex">
           <Avatar name={owner} className="absolute left-1.5 top-1.5" />
           <input aria-label="Responsible" value={owner} list="people-list" onChange={(e) => setOwner(e.target.value)} placeholder="Responsible" className={`${inputClass} h-8 w-[150px] bg-transparent pl-8 text-[13px]`} />

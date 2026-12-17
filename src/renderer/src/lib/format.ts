@@ -18,3 +18,9 @@ export function progressLabel(done: number, total: number): string {
   if (total === 0) return 'No demands yet'
   return `${done} of ${total} ${total === 1 ? 'demand' : 'demands'} done`
 }
+
+/** Readable text for an error, without the prefix Electron adds to errors from the main process. */
+export function errorMessage(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  return text.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, '')
+}

@@ -5,8 +5,8 @@ import { Button, Card, inputClass } from './ui'
 
 interface Props {
   updates: ProjectUpdate[]
-  onPost: (text: string) => void
-  onEdit: (id: number, text: string) => void
+  onPost: (text: string) => Promise<boolean>
+  onEdit: (id: number, text: string) => Promise<boolean>
   onDelete: (update: ProjectUpdate) => void
 }
 
@@ -17,14 +17,16 @@ export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null)
   const latestWritten = updates.find((u) => !u.kind)?.id
 
-  const post = () => {
-    if (!text.trim()) return
-    onPost(text)
-    setText('')
+  /** Text is cleared, and the editor closed, only once the change is saved. */
+  const post = async () => {
+    const sent = text
+    if (!sent.trim()) return
+    if (await onPost(sent)) setText((current) => (current === sent ? '' : current))
   }
 
-  const save = () => {
-    if (editing?.text.trim()) onEdit(editing.id, editing.text)
+  const save = async () => {
+    if (!editing) return
+    if (editing.text.trim() && !(await onEdit(editing.id, editing.text))) return
     setEditing(null)
   }
 
@@ -33,7 +35,7 @@ export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
       <div className="flex flex-col gap-2 border-b border-border px-5 py-3.5">
         <textarea aria-label="Write an update" value={text} onChange={(e) => setText(e.target.value)} placeholder="What changed?" className={textareaClass} />
         <div className="flex justify-end">
-          <Button variant="brand" size="sm" onClick={post}>
+          <Button variant="brand" size="sm" onClick={() => void post()}>
             Post update
           </Button>
         </div>
@@ -70,7 +72,7 @@ export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
                   <>
                     <textarea aria-label="Edit update" value={editing.text} onChange={(e) => setEditing({ id: u.id, text: e.target.value })} className={`${textareaClass} text-[13px]`} />
                     <span className="flex gap-1.5">
-                      <Button size="xs" onClick={save}>
+                      <Button size="xs" onClick={() => void save()}>
                         Save
                       </Button>
                       <Button variant="outline" size="xs" onClick={() => setEditing(null)}>

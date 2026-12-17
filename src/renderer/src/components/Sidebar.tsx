@@ -1,6 +1,7 @@
 import { STATUSES, type ProjectDetail } from '@shared/types'
 import { inFilter, titleOf, weekItems, people, type Filter, type Sort } from '../lib/projects'
 import { schedule } from '../lib/schedule'
+import { isOnTimeline } from '../lib/timeline'
 import { STATUS_STYLE } from '../lib/status'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
@@ -51,7 +52,7 @@ export function Sidebar(props: Props) {
   const counts: Record<View, string> = {
     projects: String(active.length),
     week: overdue ? `${overdue} overdue` : String(week.length),
-    timeline: String(active.filter((p) => p.start && p.due).length),
+    timeline: String(active.filter((p) => isOnTimeline(p, today)).length),
     people: String(people(projects, today).length)
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatWhen, progressLabel } from './format'
+import { errorMessage, formatWhen, progressLabel } from './format'
 
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m, d, h, min).toISOString()
 const NOW = new Date(2026, 11, 7, 12, 0) // Mon 7 Dec 2026, local time
@@ -31,5 +31,15 @@ describe('progressLabel', () => {
   })
   it('uses singular for one demand', () => {
     expect(progressLabel(1, 1)).toBe('1 of 1 demand done')
+  })
+})
+
+describe('errorMessage', () => {
+  it('drops the prefix Electron adds to errors from the main process', () => {
+    expect(errorMessage(new Error("Error invoking remote method 'api:addUpdate': Error: Text is required"))).toBe('Text is required')
+  })
+  it('keeps other messages as they are', () => {
+    expect(errorMessage(new Error('disk full'))).toBe('disk full')
+    expect(errorMessage('offline')).toBe('offline')
   })
 })
