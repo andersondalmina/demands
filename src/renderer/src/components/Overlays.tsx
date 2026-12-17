@@ -22,8 +22,17 @@ export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onCanc
     return () => opener?.focus()
   }, [opener])
 
+  // Escape is heard on the whole document: a click on the backdrop or on the text moves focus out of the dialog.
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel()
+    }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
+  }, [onCancel])
+
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center bg-overlay pt-44" onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
+    <div className="fixed inset-0 z-40 flex items-start justify-center bg-overlay pt-44">
       <div
         role="alertdialog"
         aria-modal="true"

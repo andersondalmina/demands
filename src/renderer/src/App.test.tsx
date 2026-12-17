@@ -379,6 +379,15 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Edit update: Draft v2' })).toHaveFocus())
   })
 
+  it('closes the delete dialog with Escape after a click on its backdrop', async () => {
+    await openApp()
+    await createProject('Temp')
+    await user.click(screen.getByRole('button', { name: 'Delete project' }))
+    await user.click(screen.getByRole('alertdialog').parentElement!)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
   it('toggles and remembers the dark theme', async () => {
     await openApp()
     const toggle = screen.getByRole('switch', { name: 'Dark mode' })

@@ -102,6 +102,21 @@ describe('Store demands', () => {
   })
 })
 
+describe('Store demand order', () => {
+  it('puts an undone deletion back in its place, even after the list was reordered', () => {
+    const { id } = store.createProject()
+    const added = ['a', 'b', 'c', 'd', 'e'].map((text) => store.addDemand(id, text, ''))
+    const d = added[3]
+    store.deleteDemand(d.id)
+    store.moveDemand(added[4].id, -1) // e moves up past c: a b e c
+    store.restoreDemand(d)
+
+    const demands = store.getProject(id)!.demands
+    expect(demands.map((x) => x.text)).toEqual(['a', 'b', 'e', 'd', 'c'])
+    expect(new Set(demands.map((x) => x.position)).size).toBe(demands.length)
+  })
+})
+
 describe('Store updates', () => {
   it('returns updates newest first', () => {
     const { id } = store.createProject()

@@ -223,7 +223,7 @@ export class Store {
           project.createdAt,
           project.updatedAt
         )
-      for (const demand of project.demands) this.restoreDemand(demand)
+      for (const demand of project.demands) this.insertDemand(demand)
       for (const update of project.updates) this.restoreUpdate(update)
     })
   }
@@ -289,7 +289,21 @@ export class Store {
     this.touch(demand.projectId)
   }
 
+  /**
+   * Puts a deleted demand back in its old place. Moves since the deletion renumber the list, so another demand may
+   * hold its old position by now: then that one and the ones after it move down to make room.
+   */
   restoreDemand(demand: Demand): void {
+    this.transaction(() => {
+      const taken = this.db.prepare('SELECT 1 FROM demands WHERE project_id = ? AND position = ?').get(demand.projectId, demand.position)
+      if (taken) {
+        this.db.prepare('UPDATE demands SET position = position + 1 WHERE project_id = ? AND position >= ?').run(demand.projectId, demand.position)
+      }
+      this.insertDemand(demand)
+    })
+  }
+
+  private insertDemand(demand: Demand): void {
     this.db
       .prepare('INSERT INTO demands (id, project_id, text, owner, due, done, position) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(demand.id, demand.projectId, demand.text, demand.owner, demand.due, toSql(demand.done), demand.position)
