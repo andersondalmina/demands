@@ -3,6 +3,8 @@
 A small desktop app to track projects and demands at work. Everything is stored locally in a SQLite
 file on your computer — no account, no network.
 
+![The project page: status, dates and people, a markdown description, who does what, and the update log](docs/screenshot.png)
+
 - Projects with title, status, owner, start and due dates, people involved, archive and undoable delete
 - Markdown description (headings, bold, code, lists, `- [ ]` checklists, quotes, links)
 - "Who does what": demands with a responsible person, due date, done checkbox and manual order
