@@ -19,13 +19,15 @@
   --secondary: #f1f1ee;
   --destructive: #b42318;
   --brand: #2f5bd3;
+  /* Brand-colored text. The same blue in light mode; lighter in dark mode, where text in --brand is too dim. */
+  --brand-ink: #2f5bd3;
   --sidebar: #f4f4f1;
   --sidebar-accent: #e6e6e1;
   --overlay: rgb(0 0 0 / 0.45);
   --soft: #3f3f3b;
   --faint: #6b6b65;
   --ok: #2e6b4e;
-  --warn: #b4500a;
+  --warn: #a74a09;
   --warn-bg: #fbeee4;
   --accent-ink: #1e3f9e;
   --quote-bg: #fbf3e7;
@@ -66,7 +68,8 @@
   --primary-foreground: #141413;
   --secondary: #262624;
   --destructive: #f28b82;
-  --brand: #4b74e0;
+  --brand: #436edf;
+  --brand-ink: #7192e7;
   --sidebar: #181817;
   --sidebar-accent: #2a2a28;
   --overlay: rgb(0 0 0 / 0.6);
@@ -116,6 +119,7 @@
   --color-secondary: var(--secondary);
   --color-destructive: var(--destructive);
   --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
   --color-sidebar: var(--sidebar);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-overlay: var(--overlay);

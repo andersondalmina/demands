@@ -11,6 +11,7 @@ import { TimelineView } from './components/TimelineView'
 import { Button, cardClass } from './components/ui'
 import { Updates } from './components/Updates'
 import { WeekView } from './components/WeekView'
+import { useFocusRescue } from './hooks/useFocusRescue'
 import { useProjects } from './hooks/useProjects'
 import { useReminder } from './hooks/useReminder'
 import { useTheme } from './hooks/useTheme'
@@ -29,6 +30,7 @@ export function App({ api }: { api: DemandsApi }) {
   const { theme, toggle } = useTheme()
   const today = useToday()
   const reminder = useReminder(api)
+  useFocusRescue()
 
   const [view, setView] = useState<View>('projects')
   const [query, setQuery] = useState('')
@@ -233,11 +235,13 @@ export function App({ api }: { api: DemandsApi }) {
           “{titleOf(selected)}” and its demands and updates will be removed. You can undo right after deleting.
         </ConfirmDialog>
       )}
-      <Toasts>
-        {problem && <ErrorAlert title={problem.title} detail={problem.detail} onClose={dismissProblem} />}
-        {lastDeletion && <UndoToast text={lastDeletion.text} onUndo={undo} onClose={() => setDeletions([])} />}
-      </Toasts>
-      {preview && <NotificationPreview time={reminder.time} {...reminderMessage(projects, today)} onClose={() => setPreview(false)} />}
+      <Toasts
+        alert={problem && <ErrorAlert title={problem.title} detail={problem.detail} onClose={dismissProblem} />}
+        status={lastDeletion && <UndoToast text={lastDeletion.text} onUndo={undo} onClose={() => setDeletions([])} />}
+      />
+      <div role="status" aria-label="Notification preview">
+        {preview && <NotificationPreview time={reminder.time} {...reminderMessage(projects, today)} onClose={() => setPreview(false)} />}
+      </div>
     </>
   )
 }

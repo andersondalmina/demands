@@ -1,6 +1,7 @@
 import { MAX_DATE, MIN_DATE } from '@shared/dates'
 import { STATUSES, type ProjectDetail, type ProjectPatch, type Status } from '@shared/types'
 import { progressLabel } from '../lib/format'
+import { titleOf } from '../lib/projects'
 import { schedule, TONE } from '../lib/schedule'
 import { STATUS_STYLE } from '../lib/status'
 import { Avatar } from './Avatar'
@@ -30,6 +31,8 @@ export function ProjectHeader({ project, today, saved, onPatch, onDelete, onShow
 
   return (
     <header className="flex flex-col gap-3.5">
+      {/* The visible title is an input, so screen readers get the page heading from here. */}
+      <h1 className="sr-only">{titleOf(project)}</h1>
       <div className="flex flex-wrap items-center gap-2">
         <CommitInput
           aria-label="Project title"

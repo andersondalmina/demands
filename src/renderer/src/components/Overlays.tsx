@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './Icon'
 import { Button } from './ui'
 
@@ -13,12 +13,14 @@ interface ConfirmProps {
 /** Modal confirmation. Render it outside the `inert` app shell so focus stays inside. */
 export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onCancel }: ConfirmProps) {
   const cancel = useRef<HTMLButtonElement>(null)
+  // Read while rendering, not in the effect. In development React runs effects twice, and the first cleanup
+  // cannot focus the opener because the app shell is inert by then, so a second read would find Cancel.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
 
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
     cancel.current?.focus()
-    return () => before?.focus()
-  }, [])
+    return () => opener?.focus()
+  }, [opener])
 
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center bg-overlay pt-44" onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
@@ -50,9 +52,17 @@ export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onCanc
 
 const toastClass = 'flex w-[360px] max-w-[calc(100vw-48px)] gap-3 rounded-lg border border-border bg-popover px-4 py-3.5 text-[13px] shadow-lg'
 
-/** Bottom-right stack for error and undo messages. Always rendered, so screen readers notice what appears in it. */
-export function Toasts({ children }: { children: ReactNode }) {
-  return <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2">{children}</div>
+/**
+ * Bottom-right messages. Screen readers announce an alert as it appears, but other messages only when they appear
+ * inside a live region that already exists, so the status region is always rendered.
+ */
+export function Toasts({ alert, status }: { alert: ReactNode; status: ReactNode }) {
+  return (
+    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2">
+      <div role="status">{status}</div>
+      {alert}
+    </div>
+  )
 }
 
 export function ErrorAlert({ title, detail, onClose }: { title: string; detail: string; onClose: () => void }) {
@@ -71,7 +81,7 @@ export function ErrorAlert({ title, detail, onClose }: { title: string; detail: 
 
 export function UndoToast({ text, onUndo, onClose }: { text: string; onUndo: () => void; onClose: () => void }) {
   return (
-    <div role="status" className={`${toastClass} items-center`}>
+    <div className={`${toastClass} items-center`}>
       <span className="min-w-0 flex-1 break-words">{text}</span>
       <Button size="xs" onClick={onUndo}>
         Undo
@@ -85,7 +95,7 @@ export function UndoToast({ text, onUndo, onClose }: { text: string; onUndo: () 
 
 export function NotificationPreview({ time, title, body, onClose }: { time: string; title: string; body: string; onClose: () => void }) {
   return (
-    <div role="status" aria-label="Notification preview" className={`${toastClass} fixed right-6 top-5 z-50 items-start`}>
+    <div className={`${toastClass} fixed right-6 top-5 z-50 items-start`}>
       <div className="flex size-8 flex-none items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground">D</div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex justify-between text-xs text-muted-foreground">

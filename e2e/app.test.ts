@@ -78,6 +78,13 @@ describe('Electron app', () => {
     expect(today.x + today.width).toBeLessThan(chart.x + chart.width)
     await views.getByRole('button', { name: /Projects/ }).click()
 
+    // Closing the delete dialog returns focus to the button that opened it.
+    const focusedName = () => again.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent)
+    await again.getByRole('button', { name: 'Delete project' }).click()
+    expect(await focusedName()).toBe('Cancel')
+    await again.keyboard.press('Escape')
+    expect(await focusedName()).toBe('Delete project')
+
     // A rejected change is reported with the main process's own reason.
     await enter('Due date', '2150-01-01')
     await again.getByRole('alert').getByText('Dates must be between 1970 and 2099').waitFor()

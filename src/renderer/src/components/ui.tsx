@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import type { ComponentProps, ReactNode, SelectHTMLAttributes } from 'react'
 import { Icon } from './Icon'
 
 /** shadcn-style building blocks. Class strings are written out in full so Tailwind can see them. */
@@ -9,7 +9,7 @@ const VARIANTS = {
   secondary: 'border-transparent bg-secondary hover:bg-accent',
   ghost: 'border-transparent hover:bg-accent',
   destructive: 'border-transparent bg-destructive text-background',
-  link: 'border-transparent text-brand hover:underline'
+  link: 'border-transparent text-brand-ink hover:underline'
 }
 
 const SIZES = {
@@ -25,7 +25,8 @@ const SIZES = {
 export const buttonClass = (variant: keyof typeof VARIANTS = 'default', size: keyof typeof SIZES = 'md') =>
   `inline-flex flex-none items-center justify-center whitespace-nowrap border font-medium disabled:pointer-events-none disabled:opacity-35 ${VARIANTS[variant]} ${SIZES[size]}`
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+/** Every `<button>` prop, `ref` included. */
+interface ButtonProps extends ComponentProps<'button'> {
   variant?: keyof typeof VARIANTS
   size?: keyof typeof SIZES
 }

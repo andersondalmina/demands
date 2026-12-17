@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ProjectUpdate } from '@shared/types'
 import { formatWhen } from '../lib/format'
 import { Button, Card, inputClass } from './ui'
@@ -16,6 +16,13 @@ export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null)
   const latestWritten = updates.find((u) => !u.kind)?.id
+  /** The update whose Edit button gets focus back once its editor closes */
+  const reopened = useRef<number | null>(null)
+
+  const close = () => {
+    reopened.current = editing?.id ?? null
+    setEditing(null)
+  }
 
   /** Clears the text only once it is saved, and only if it was not changed meanwhile. */
   const post = async () => {
@@ -28,7 +35,7 @@ export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
   const save = async () => {
     if (!editing) return
     const emptied = !editing.text.trim()
-    if (emptied || (await onEdit(editing.id, editing.text))) setEditing(null)
+    if (emptied || (await onEdit(editing.id, editing.text))) close()
   }
 
   return (
@@ -60,7 +67,19 @@ export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
                   <span className={`font-semibold ${latest ? 'text-accent-ink' : 'text-muted-foreground'}`}>{when}</span>
                   <span className="ml-auto flex gap-0.5">
                     {!u.kind && editing?.id !== u.id && (
-                      <Button variant="ghost" size="xs" aria-label={`Edit update: ${u.text}`} className="text-muted-foreground" onClick={() => setEditing({ id: u.id, text: u.text })}>
+                      <Button
+                        ref={(el) => {
+                          if (el && reopened.current === u.id) {
+                            reopened.current = null
+                            el.focus()
+                          }
+                        }}
+                        variant="ghost"
+                        size="xs"
+                        aria-label={`Edit update: ${u.text}`}
+                        className="text-muted-foreground"
+                        onClick={() => setEditing({ id: u.id, text: u.text })}
+                      >
                         Edit
                       </Button>
                     )}
@@ -71,12 +90,12 @@ export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
                 </span>
                 {editing?.id === u.id ? (
                   <>
-                    <textarea aria-label="Edit update" value={editing.text} onChange={(e) => setEditing({ id: u.id, text: e.target.value })} className={`${textareaClass} text-[13px]`} />
+                    <textarea autoFocus aria-label="Edit update" value={editing.text} onChange={(e) => setEditing({ id: u.id, text: e.target.value })} className={`${textareaClass} text-[13px]`} />
                     <span className="flex gap-1.5">
                       <Button size="xs" onClick={() => void save()}>
                         Save
                       </Button>
-                      <Button variant="outline" size="xs" onClick={() => setEditing(null)}>
+                      <Button variant="outline" size="xs" onClick={close}>
                         Cancel
                       </Button>
                     </span>

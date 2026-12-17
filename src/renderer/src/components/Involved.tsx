@@ -63,7 +63,7 @@ export function Involved({ project, onChange }: { project: ProjectDetail; onChan
         </Button>
       </form>
       {[...suggestions.values()].map((person) => (
-        <Button key={person} variant="ghost" size="xs" title="Responsible for a demand in this project" onClick={() => void add(person)} className="text-brand">
+        <Button key={person} variant="ghost" size="xs" title="Responsible for a demand in this project" onClick={() => void add(person)} className="text-brand-ink">
           + {person}
         </Button>
       ))}

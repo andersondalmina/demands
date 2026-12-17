@@ -337,6 +337,48 @@ describe('App', () => {
     expect(screen.getByLabelText('Search projects or people')).toHaveValue('portal')
   })
 
+  it('names the project page after the project, for screen readers', async () => {
+    const { id } = await api.createProject()
+    await api.updateProject(id, { title: 'Portal' })
+    render(<App api={api} />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Portal' })).toBeInTheDocument()
+  })
+
+  it('keeps keyboard focus in the list when a demand is deleted', async () => {
+    const { id } = await api.createProject()
+    for (const text of ['a', 'b']) await api.addDemand(id, text, '')
+    render(<App api={api} />)
+    ;(await screen.findByRole('button', { name: 'Delete: a' })).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Mark done: b' })).toHaveFocus())
+  })
+
+  it('shows the undo message in a status region that was already there, so screen readers announce it', async () => {
+    const { id } = await api.createProject()
+    await api.addDemand(id, 'a', '')
+    render(<App api={api} />)
+    const remove = await screen.findByRole('button', { name: 'Delete: a' })
+    const regions = screen.getAllByRole('status')
+    await user.click(remove)
+    const message = await screen.findByText('Deleted demand “a”')
+    expect(regions).toContain(message.closest('[role="status"]'))
+  })
+
+  it('puts focus in the update editor, and back on its Edit button when it closes', async () => {
+    const { id } = await api.createProject()
+    await api.addUpdate(id, 'Draft')
+    render(<App api={api} />)
+    await user.click(await screen.findByRole('button', { name: 'Edit update: Draft' }))
+    expect(screen.getByLabelText('Edit update')).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Edit update: Draft' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Edit update: Draft' }))
+    await user.type(screen.getByLabelText('Edit update'), ' v2')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit update: Draft v2' })).toHaveFocus())
+  })
+
   it('toggles and remembers the dark theme', async () => {
     await openApp()
     const toggle = screen.getByRole('switch', { name: 'Dark mode' })
