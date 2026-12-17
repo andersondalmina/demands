@@ -62,11 +62,13 @@ describe('Electron app', () => {
 
     // The timeline opens on today, even when a project started long ago.
     const daysFromToday = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv')
-    const due = again.getByLabel('Due date', { exact: true })
-    for (const [field, value] of [[again.getByLabel('Start date', { exact: true }), daysFromToday(-700)], [due, daysFromToday(10)]] as const) {
+    const enter = async (label: string, value: string) => {
+      const field = again.getByLabel(label, { exact: true })
       await field.fill(value)
       await field.press('Enter')
     }
+    await enter('Start date', daysFromToday(-700))
+    await enter('Due date', daysFromToday(10))
     await again.getByText(/^Due date set to/).waitFor()
     const views = again.getByRole('navigation', { name: 'Views' })
     await views.getByRole('button', { name: /Timeline/ }).click()
@@ -77,10 +79,9 @@ describe('Electron app', () => {
     await views.getByRole('button', { name: /Projects/ }).click()
 
     // A rejected change is reported with the main process's own reason.
-    await due.fill('2150-01-01')
-    await due.press('Enter')
+    await enter('Due date', '2150-01-01')
     await again.getByRole('alert').getByText('Dates must be between 1970 and 2099').waitFor()
     await again.getByText('Not saved').waitFor()
-    expect(await due.inputValue()).toBe('2150-01-01')
+    expect(await again.getByLabel('Due date', { exact: true }).inputValue()).toBe('2150-01-01')
   })
 })

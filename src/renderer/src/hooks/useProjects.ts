@@ -7,6 +7,16 @@ export interface Problem {
   detail: string
 }
 
+/**
+ * The project to show after a reload: the current one while it exists, so archiving the project on screen
+ * leaves it there. Otherwise (first load, or after a delete) the first active project, or else any.
+ */
+function keepSelection(list: ProjectDetail[], current: number | null): number | null {
+  if (list.some((p) => p.id === current)) return current
+  const fallback = list.find((p) => !p.archived) ?? list[0]
+  return fallback?.id ?? null
+}
+
 /** Loads every project from the API. Every write reloads from the source of truth and reports failures. */
 export function useProjects(api: DemandsApi) {
   const [projects, setProjects] = useState<ProjectDetail[]>([])
@@ -21,11 +31,7 @@ export function useProjects(api: DemandsApi) {
       const list = await api.listProjects()
       if (request !== latest.current) return // a newer reload is on its way
       setProjects(list)
-      // Keep the selection while its project exists, so archiving the project on screen leaves it there.
-      // Otherwise (first load, or after a delete) settle on the first active project.
-      setSelectedId((current) =>
-        list.some((p) => p.id === current) ? current : ((list.find((p) => !p.archived) ?? list[0])?.id ?? null)
-      )
+      setSelectedId((current) => keepSelection(list, current))
       setLoaded(true)
     } catch (error) {
       if (request === latest.current) setProblem({ title: 'Couldn’t load your projects', detail: errorMessage(error) })
@@ -39,15 +45,15 @@ export function useProjects(api: DemandsApi) {
   /** Runs a write, then reloads. Resolves to whether the write was saved; never rejects. */
   const write = useCallback(
     async (run: () => Promise<unknown>): Promise<boolean> => {
-      let saved = true
       try {
         await run()
+        return true
       } catch (error) {
-        saved = false
         setProblem({ title: 'Couldn’t save your change', detail: errorMessage(error) })
+        return false
+      } finally {
+        await reload()
       }
-      await reload()
-      return saved
     },
     [reload]
   )

@@ -5,6 +5,7 @@ import type { DemandsApi, ProjectDetail } from '@shared/types'
 import { useProjects } from './useProjects'
 
 const project = (id: number, title: string) => ({ id, title, archived: false }) as ProjectDetail
+const archived = (id: number) => ({ ...project(id, `P${id}`), archived: true })
 
 describe('useProjects', () => {
   it('ignores a reload that finishes after a newer one', async () => {
@@ -46,6 +47,15 @@ describe('useProjects', () => {
 
     act(() => result.current.dismissProblem())
     expect(result.current.problem).toBeNull()
+  })
+
+  it.each([
+    ['the first active project', [archived(1), project(2, 'P2')], 'P2'],
+    ['the first project when all are archived', [archived(1), archived(2)], 'P1']
+  ])('shows %s at first', async (_, list, shown) => {
+    const api = { listProjects: async () => list } as unknown as DemandsApi
+    const { result } = renderHook(() => useProjects(api))
+    await waitFor(() => expect(result.current.selected?.title).toBe(shown))
   })
 
   it('reports a failed load', async () => {

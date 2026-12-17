@@ -17,17 +17,18 @@ export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null)
   const latestWritten = updates.find((u) => !u.kind)?.id
 
-  /** Text is cleared, and the editor closed, only once the change is saved. */
+  /** Clears the text only once it is saved, and only if it was not changed meanwhile. */
   const post = async () => {
     const sent = text
     if (!sent.trim()) return
     if (await onPost(sent)) setText((current) => (current === sent ? '' : current))
   }
 
+  /** Closes the editor once the edit is saved. An emptied update is left as it was. */
   const save = async () => {
     if (!editing) return
-    if (editing.text.trim() && !(await onEdit(editing.id, editing.text))) return
-    setEditing(null)
+    const emptied = !editing.text.trim()
+    if (emptied || (await onEdit(editing.id, editing.text))) setEditing(null)
   }
 
   return (

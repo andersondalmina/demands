@@ -68,7 +68,11 @@ export function App({ api }: { api: DemandsApi }) {
   }
 
   const create = async () => {
-    if (!(await write(async () => select((await api.createProject()).id)))) return
+    const created = await write(async () => {
+      const project = await api.createProject()
+      select(project.id)
+    })
+    if (!created) return
     setView('projects')
     setFilter('all')
     setQuery('')

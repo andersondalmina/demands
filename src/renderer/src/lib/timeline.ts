@@ -76,6 +76,8 @@ export function timelineLayout(projects: ProjectDetail[], zoom: Zoom, today: num
       const to = Math.min(s.end, last)
       return { ...s, x: (from - first) * perDay, width: Math.max(perDay * 2, (to - from + 1) * perDay) }
     }),
+    /** Active projects missing a start or due date */
+    undated: projects.filter((project) => !project.archived && !spanOf(project)),
     /** Projects with both dates whose bar would fall wholly outside the chart */
     outside: spans.filter((s) => !reaches(s, today)).map((s) => s.project)
   }

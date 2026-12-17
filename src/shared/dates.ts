@@ -21,7 +21,8 @@ export function shortDate(day: number, today?: number): string {
   const date = dateOfDay(day)
   const label = `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`
   const year = date.getUTCFullYear()
-  return today === undefined || year === dateOfDay(today).getUTCFullYear() ? label : `${label}, ${String(year).padStart(4, '0')}`
+  if (today === undefined || year === dateOfDay(today).getUTCFullYear()) return label
+  return `${label}, ${String(year).padStart(4, '0')}`
 }
 
 export const weekdayDate = (day: number) => `${WEEKDAYS[dateOfDay(day).getUTCDay()]}, ${shortDate(day)}`
@@ -35,5 +36,6 @@ export const DATE_RANGE_ERROR = `Dates must be between ${MIN_DATE.slice(0, 4)} a
 export function isAllowedDate(iso: string): boolean {
   if (iso === '') return true
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < MIN_DATE || iso > MAX_DATE) return false
+  // A day that does not exist, such as Feb 30, rolls over to another day.
   return isoOfDay(dayNumber(iso)!) === iso
 }

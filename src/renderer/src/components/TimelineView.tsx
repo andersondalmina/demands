@@ -29,11 +29,13 @@ export function TimelineView({ projects, today, selectedId, zoom, onZoom, onOpen
   // do not move what you are looking at.
   useLayoutEffect(() => {
     const el = scroller.current
-    const track = el ? el.clientWidth - NAME_WIDTH : 0
-    if (el && layout.todayX > track * 0.75) el.scrollLeft = layout.todayX - track / 3
+    if (!el) return
+    const track = el.clientWidth - NAME_WIDTH
+    if (layout.todayX > track * 0.75) el.scrollLeft = layout.todayX - track / 3
   }, [zoom])
+
   const offChart = [
-    ...projects.filter((p) => !p.archived && !(p.start && p.due)).map((project) => ({ project, hint: 'Set dates' })),
+    ...layout.undated.map((project) => ({ project, hint: 'Set dates' })),
     ...layout.outside.map((project) => ({ project, hint: 'Check dates' }))
   ]
 

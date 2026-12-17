@@ -75,6 +75,12 @@ describe('timeline limits', () => {
     expect(isOnTimeline(farAway, today)).toBe(false)
     expect(isOnTimeline(project({ start: '2026-12-01', due: '' }), today)).toBe(false)
   })
+
+  it('lists active projects missing a date, so they can be given one', () => {
+    const noDue = project({ id: 4, start: '2026-12-01' })
+    const archived = project({ id: 5, due: '2026-12-20', archived: true })
+    expect(timelineLayout([noDue, archived, typo], 'weeks', today).undated.map((p) => p.id)).toEqual([4])
+  })
 })
 
 describe('reminderMessage', () => {

@@ -17,9 +17,12 @@ export function Involved({ project, onChange }: { project: ProjectDetail; onChan
     if (key && !taken.has(key)) suggestions.set(key, d.owner.trim())
   }
 
-  /** Resolves to false when the change could not be saved. Names already listed count as added. */
-  const add = (value: string) =>
-    value.trim() && !taken.has(fold(value)) ? onChange([...project.involved, value.trim()]) : Promise.resolve(true)
+  /** Resolves to false when the change could not be saved. Empty names and names already listed count as added. */
+  const add = async (value: string) => {
+    const person = value.trim()
+    if (!person || taken.has(fold(person))) return true
+    return onChange([...project.involved, person])
+  }
 
   const submit = async () => {
     const sent = name

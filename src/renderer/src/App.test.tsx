@@ -314,6 +314,29 @@ describe('App', () => {
     expect(screen.getByLabelText('Edit update')).toHaveValue('Draft v2')
   })
 
+  it('ignores blank names and people already on the project', async () => {
+    const { id } = await api.createProject()
+    await api.updateProject(id, { owner: 'Ana' })
+    render(<App api={api} />)
+    const input = await screen.findByLabelText('Add a person involved')
+    for (const name of ['   ', 'ana']) {
+      await user.type(input, `${name}{enter}`)
+      await waitFor(() => expect(input).toHaveValue(''))
+    }
+    expect((await api.getProject(id))!.involved).toEqual([])
+  })
+
+  it('keeps your search when a new project cannot be created', async () => {
+    await openApp()
+    api.createProject = async () => {
+      throw new Error('disk full')
+    }
+    await user.type(screen.getByLabelText('Search projects or people'), 'portal')
+    await user.click(newProject())
+    expect(await screen.findByRole('alert')).toHaveTextContent('disk full')
+    expect(screen.getByLabelText('Search projects or people')).toHaveValue('portal')
+  })
+
   it('toggles and remembers the dark theme', async () => {
     await openApp()
     const toggle = screen.getByRole('switch', { name: 'Dark mode' })
