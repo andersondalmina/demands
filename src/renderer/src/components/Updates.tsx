@@ -1,15 +1,21 @@
 import { useState } from 'react'
 import type { ProjectUpdate } from '@shared/types'
 import { formatWhen } from '../lib/format'
-import { Panel } from './Panel'
+import { Button, Card, inputClass } from './ui'
 
 interface Props {
   updates: ProjectUpdate[]
   onPost: (text: string) => void
+  onEdit: (id: number, text: string) => void
+  onDelete: (update: ProjectUpdate) => void
 }
 
-export function Updates({ updates, onPost }: Props) {
+const textareaClass = `${inputClass} min-h-16 w-full resize-y bg-transparent py-2 leading-normal`
+
+export function Updates({ updates, onPost, onEdit, onDelete }: Props) {
   const [text, setText] = useState('')
+  const [editing, setEditing] = useState<{ id: number; text: string } | null>(null)
+  const latestWritten = updates.find((u) => !u.kind)?.id
 
   const post = () => {
     if (!text.trim()) return
@@ -17,37 +23,70 @@ export function Updates({ updates, onPost }: Props) {
     setText('')
   }
 
+  const save = () => {
+    if (editing?.text.trim()) onEdit(editing.id, editing.text)
+    setEditing(null)
+  }
+
   return (
-    <Panel title="Updates" className="min-w-0 flex-[1_1_300px]">
-      <div className="flex flex-col gap-2 border-b border-hair px-3.5 py-3">
-        <textarea
-          aria-label="Write an update"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="What changed?"
-          className="min-h-16 w-full resize-y rounded-lg border border-field px-2.5 py-2 text-[13px] leading-normal"
-        />
+    <Card title="Updates" description="Status, date and owner changes are logged automatically" className="min-w-0 flex-[1_1_300px]">
+      <div className="flex flex-col gap-2 border-b border-border px-5 py-3.5">
+        <textarea aria-label="Write an update" value={text} onChange={(e) => setText(e.target.value)} placeholder="What changed?" className={textareaClass} />
         <div className="flex justify-end">
-          <button onClick={post} className="h-8 rounded-lg bg-accent px-3.5 text-[13px] font-semibold text-white">
+          <Button variant="brand" size="sm" onClick={post}>
             Post update
-          </button>
+          </Button>
         </div>
       </div>
-      <ol aria-label="Updates" className="m-0 flex list-none flex-col px-3.5 pb-2 pt-4">
-        {updates.map((u, i) => (
-          <li key={u.id} className="flex gap-3">
-            <div aria-hidden="true" className="flex w-3.5 flex-none flex-col items-center">
-              <span className={`mt-[3px] size-2.5 flex-none rounded-full border-2 ${i === 0 ? 'border-accent bg-accent' : 'border-tick bg-card'}`} />
-              <span className={`mx-0 my-1 min-h-3 w-0.5 flex-1 ${i === updates.length - 1 ? 'bg-transparent' : 'bg-line'}`} />
-            </div>
-            <div className="flex min-w-0 flex-col gap-[3px] pb-[18px]">
-              <span className={`text-[11px] font-semibold ${i === 0 ? 'text-accent-ink' : 'text-muted'}`}>{formatWhen(u.createdAt)}</span>
-              <span className="whitespace-pre-line text-[13px] leading-normal">{u.text}</span>
-            </div>
-          </li>
-        ))}
+      <ol aria-label="Updates" className="m-0 flex list-none flex-col px-5 pb-2 pt-4">
+        {updates.map((u, i) => {
+          const latest = u.id === latestWritten
+          const when = formatWhen(u.createdAt)
+          return (
+            <li key={u.id} className="flex gap-3">
+              <div aria-hidden="true" className="flex w-3.5 flex-none flex-col items-center">
+                <span
+                  className={`flex-none rounded-full border-2 ${u.kind ? 'mt-1 size-2' : 'mt-[3px] size-2.5'} ${
+                    latest ? 'border-brand bg-brand' : u.kind ? 'border-hollow bg-hollow' : 'border-hollow bg-card'
+                  }`}
+                />
+                <span className={`my-1 min-h-3 w-0.5 flex-1 ${i === updates.length - 1 ? 'bg-transparent' : 'bg-border'}`} />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-1 pb-4">
+                <span className="flex items-center gap-2 text-xs">
+                  <span className={`font-semibold ${latest ? 'text-accent-ink' : 'text-muted-foreground'}`}>{when}</span>
+                  <span className="ml-auto flex gap-0.5">
+                    {!u.kind && editing?.id !== u.id && (
+                      <Button variant="ghost" size="xs" aria-label={`Edit update: ${u.text}`} className="text-muted-foreground" onClick={() => setEditing({ id: u.id, text: u.text })}>
+                        Edit
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="xs" aria-label={`Delete update: ${u.text}`} className="text-muted-foreground" onClick={() => onDelete(u)}>
+                      Delete
+                    </Button>
+                  </span>
+                </span>
+                {editing?.id === u.id ? (
+                  <>
+                    <textarea aria-label="Edit update" value={editing.text} onChange={(e) => setEditing({ id: u.id, text: e.target.value })} className={`${textareaClass} text-[13px]`} />
+                    <span className="flex gap-1.5">
+                      <Button size="xs" onClick={save}>
+                        Save
+                      </Button>
+                      <Button variant="outline" size="xs" onClick={() => setEditing(null)}>
+                        Cancel
+                      </Button>
+                    </span>
+                  </>
+                ) : (
+                  <span className={`whitespace-pre-line leading-normal ${u.kind ? 'text-xs text-muted-foreground' : 'text-[13px]'}`}>{u.text}</span>
+                )}
+              </div>
+            </li>
+          )
+        })}
+        {updates.length === 0 && <li className="pb-3 text-[13px] text-muted-foreground">No updates yet.</li>}
       </ol>
-      {updates.length === 0 && <p className="m-0 px-3.5 pb-3 text-xs text-muted">No updates yet.</p>}
-    </Panel>
+    </Card>
   )
 }

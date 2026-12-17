@@ -1,82 +1,98 @@
 import { STATUSES, type ProjectDetail, type ProjectPatch, type Status } from '@shared/types'
 import { progressLabel } from '../lib/format'
+import { schedule, TONE } from '../lib/schedule'
 import { STATUS_STYLE } from '../lib/status'
 import { Avatar } from './Avatar'
 import { CommitInput } from './CommitInput'
+import { Icon } from './Icon'
+import { Involved } from './Involved'
+import { Badge, Button, Dot, inputClass, labelClass, Select } from './ui'
 
 interface Props {
   project: ProjectDetail
+  today: number
   onPatch: (patch: ProjectPatch) => void
   onDelete: () => void
+  onShowTimeline: () => void
 }
 
-export function ProjectHeader({ project, onPatch, onDelete }: Props) {
+const field = 'flex flex-col gap-1.5'
+const control = `${inputClass} h-8 bg-card text-[13px]`
+
+export function ProjectHeader({ project, today, onPatch, onDelete, onShowTimeline }: Props) {
   const done = project.demands.filter((d) => d.done).length
-  const style = STATUS_STYLE[project.status]
+  const total = project.demands.length
+  const percent = total ? Math.round((done * 100) / total) : 0
+  const when = schedule(project, today)
 
   return (
-    <header className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
+    <header className="flex flex-col gap-3.5">
+      <div className="flex flex-wrap items-center gap-2">
         <CommitInput
           aria-label="Project title"
           value={project.title}
           onCommit={(title) => onPatch({ title })}
           placeholder="Project title"
-          className="-ml-1.5 min-w-60 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-2xl font-bold"
+          className="-ml-[9px] h-11 min-w-60 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-2xl font-bold tracking-tight hover:border-input"
         />
-        <span className="flex items-center gap-1.5 text-xs text-ok">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-            <path d="m5 12 5 5 9-10" />
-          </svg>
-          Saved locally
-        </span>
-        <button onClick={onDelete} className="h-8 rounded-lg border border-field px-3 text-xs font-medium text-soft">
-          Delete project
-        </button>
+        <Badge className="border-border text-muted-foreground">
+          <Icon name="check" size={12} strokeWidth={2.5} />
+          Saved
+        </Badge>
+        <Button variant="outline" size="sm" onClick={onShowTimeline}>
+          <Icon name="timeline" />
+          Timeline
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => onPatch({ archived: !project.archived })}>
+          <Icon name="archive" />
+          {project.archived ? 'Unarchive' : 'Archive'}
+        </Button>
+        <Button variant="outline" size="icon" aria-label="Delete project" title="Delete project" onClick={onDelete} className="text-destructive">
+          <Icon name="trash" />
+        </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <label className={`flex h-8 items-center gap-1.5 rounded-2xl pl-2.5 pr-1 text-xs font-semibold ${style.pill}`}>
-          <span className={`size-[7px] rounded-full ${style.dot}`} />
-          <select
-            aria-label="Status"
-            value={project.status}
-            onChange={(e) => onPatch({ status: e.target.value as Status })}
-            className="border-0 bg-transparent text-xs font-semibold"
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className={field}>
+          <span className={labelClass}>Status</span>
+          <span className="relative flex">
+            <Dot className={`pointer-events-none absolute left-2.5 top-3 z-10 ${STATUS_STYLE[project.status].dot}`} />
+            <Select className="h-8 w-[140px] pl-[26px] text-[13px]" value={project.status} onChange={(e) => onPatch({ status: e.target.value as Status })}>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </span>
         </label>
-
-        <label className="flex h-8 items-center gap-2 rounded-2xl border border-field bg-card pl-1 pr-1.5 text-xs">
-          <Avatar name={project.owner} size={24} />
-          <span className="text-muted">Owner</span>
-          <CommitInput
-            aria-label="Owner"
-            value={project.owner}
-            onCommit={(owner) => onPatch({ owner })}
-            placeholder="Type a name"
-            className="w-32 bg-transparent text-xs font-semibold"
-          />
+        <label className={field}>
+          <span className={labelClass}>Owner</span>
+          <span className="relative block">
+            <Avatar name={project.owner} className="absolute left-1.5 top-1.5" />
+            <CommitInput aria-label="Owner" value={project.owner} list="people-list" onCommit={(owner) => onPatch({ owner })} placeholder="Type a name" className={`${control} w-[170px] pl-8`} />
+          </span>
         </label>
-
-        <label className="flex h-8 items-center gap-2 rounded-2xl border border-field bg-card px-2.5 text-xs">
-          <span className="text-muted">Due</span>
-          <CommitInput
-            type="date"
-            aria-label="Due"
-            value={project.due}
-            onCommit={(due) => onPatch({ due })}
-            className="bg-transparent text-xs font-semibold"
-          />
+        <label className={field}>
+          <span className={labelClass}>Start date</span>
+          <CommitInput type="date" value={project.start} onCommit={(start) => onPatch({ start })} className={`${control} w-[150px]`} />
         </label>
-
-        <span className="text-xs text-muted">{progressLabel(done, project.demands.length)}</span>
+        <label className={field}>
+          <span className={labelClass}>Due date</span>
+          <CommitInput type="date" value={project.due} onCommit={(due) => onPatch({ due })} className={`${control} w-[150px]`} />
+        </label>
+        <div className={`${field} min-w-[180px] flex-1`}>
+          <span className={`${labelClass} flex justify-between gap-2`}>
+            <span className={`font-semibold ${TONE[when.tone]}`}>{when.text}</span>
+            <span>{progressLabel(done, total)}</span>
+          </span>
+          <div role="progressbar" aria-label="Demands done" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="my-[13px] h-1.5 overflow-hidden rounded-full bg-muted">
+            <span className="block h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+          </div>
+        </div>
       </div>
+
+      <Involved project={project} onChange={(involved) => onPatch({ involved })} />
     </header>
   )
 }

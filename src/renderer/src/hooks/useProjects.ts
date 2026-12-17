@@ -1,47 +1,37 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { DemandsApi, ProjectDetail, ProjectPatch, ProjectSummary } from '@shared/types'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { DemandsApi, ProjectDetail } from '@shared/types'
 
-/** Loads projects from the API and exposes actions; every action reloads from the source of truth. */
+/** Loads every project from the API; every write reloads from the source of truth. */
 export function useProjects(api: DemandsApi) {
-  const [projects, setProjects] = useState<ProjectSummary[]>([])
-  const [selected, setSelected] = useState<ProjectDetail | null>(null)
+  const [projects, setProjects] = useState<ProjectDetail[]>([])
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const latest = useRef(0)
 
-  const load = useCallback(
-    async (preferredId: number | null) => {
-      const list = await api.listProjects()
-      const id = list.find((p) => p.id === preferredId)?.id ?? list[0]?.id ?? null
-      const detail = id === null ? null : await api.getProject(id)
-      setProjects(list)
-      setSelected(detail)
-      setLoaded(true)
-    },
-    [api]
-  )
+  const reload = useCallback(async () => {
+    const request = ++latest.current
+    const list = await api.listProjects()
+    if (request !== latest.current) return // a newer reload is on its way
+    setProjects(list)
+    setLoaded(true)
+  }, [api])
 
   useEffect(() => {
-    void load(null)
-  }, [load])
+    void reload()
+  }, [reload])
 
-  const selectedId = selected?.id ?? null
-  /** Runs a write against the current project, then reloads. */
-  const mutate = async (write: (projectId: number) => Promise<unknown>) => {
-    if (selectedId === null) return
-    await write(selectedId)
-    await load(selectedId)
-  }
+  const write = useCallback(
+    async (run: () => Promise<unknown>) => {
+      try {
+        await run()
+      } finally {
+        await reload()
+      }
+    },
+    [reload]
+  )
 
-  return {
-    loaded,
-    projects,
-    selected,
-    select: (id: number) => load(id),
-    create: async () => load((await api.createProject()).id),
-    remove: () => mutate((id) => api.deleteProject(id)),
-    patch: (patch: ProjectPatch) => mutate((id) => api.updateProject(id, patch)),
-    addDemand: (text: string, owner: string) => mutate((id) => api.addDemand(id, text, owner)),
-    setDemandDone: (demandId: number, done: boolean) => mutate(() => api.setDemandDone(demandId, done)),
-    deleteDemand: (demandId: number) => mutate(() => api.deleteDemand(demandId)),
-    addUpdate: (text: string) => mutate((id) => api.addUpdate(id, text))
-  }
+  const selected = projects.find((p) => p.id === selectedId) ?? projects.find((p) => !p.archived) ?? projects[0] ?? null
+
+  return { loaded, projects, selected, select: setSelectedId, write }
 }

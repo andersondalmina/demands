@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { DEFAULT_DESCRIPTION } from '@shared/types'
 import { Markdown } from './Markdown'
-import { Panel } from './Panel'
+import { Card, inputClass, Tabs } from './ui'
 
 interface Props {
   value: string
@@ -13,40 +13,40 @@ export function Description({ value, onCommit }: Props) {
   const [text, setText] = useState(value)
   const [editing, setEditing] = useState(value.trim() === DEFAULT_DESCRIPTION.trim())
 
-  const tab = (active: boolean) => `h-[26px] rounded-[5px] px-2.5 text-xs font-medium ${active ? 'bg-card' : ''}`
-
   return (
-    <Panel
+    <Card
       title="Description"
+      description="Written in markdown"
       aside={
-        <div className="flex gap-0.5 rounded-[7px] bg-side p-0.5">
-          <button aria-pressed={!editing} onClick={() => setEditing(false)} className={tab(!editing)}>
-            Preview
-          </button>
-          <button aria-pressed={editing} onClick={() => setEditing(true)} className={tab(editing)}>
-            Edit markdown
-          </button>
-        </div>
+        <Tabs
+          label="Description mode"
+          value={editing ? 'edit' : 'preview'}
+          options={[
+            { value: 'preview', label: 'Preview' },
+            { value: 'edit', label: 'Edit' }
+          ]}
+          onChange={(mode) => setEditing(mode === 'edit')}
+        />
       }
     >
-      {editing ? (
-        <>
-          <textarea
-            aria-label="Description in markdown"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onBlur={() => text !== value && onCommit(text)}
-            className="block min-h-[300px] w-full resize-y border-0 bg-well px-4 py-3.5 font-mono text-[13px] leading-relaxed"
-          />
-          <p className="m-0 border-t border-hair px-4 py-2 text-[11px] text-muted">
-            Supports ## headings, **bold**, `code`, - lists, - [ ] checklists and &gt; notes
-          </p>
-        </>
-      ) : (
-        <div className="px-[18px] pb-4 pt-2">
+      <div className="px-5 pb-[18px] pt-3.5">
+        {editing ? (
+          <>
+            <textarea
+              aria-label="Description in markdown"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onBlur={() => text !== value && onCommit(text)}
+              className={`${inputClass} block min-h-80 w-full resize-y bg-transparent py-2 font-mono text-[13px] leading-relaxed`}
+            />
+            <p className="m-0 mt-2 text-xs text-muted-foreground">
+              ## headings · **bold** · `code` · [link](https://…) · - lists · 1. numbered · - [ ] checklists · | tables | · &gt; notes
+            </p>
+          </>
+        ) : (
           <Markdown source={text} />
-        </div>
-      )}
-    </Panel>
+        )}
+      </div>
+    </Card>
   )
 }

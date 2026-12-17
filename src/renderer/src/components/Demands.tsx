@@ -1,90 +1,97 @@
 import { useState } from 'react'
-import type { Demand } from '@shared/types'
+import type { Demand, DemandPatch } from '@shared/types'
+import { progressLabel } from '../lib/format'
+import { dueInfo, TONE } from '../lib/schedule'
 import { Avatar } from './Avatar'
-import { Panel } from './Panel'
+import { CommitInput } from './CommitInput'
+import { Icon } from './Icon'
+import { Button, Card, Checkbox, inputClass } from './ui'
 
 interface Props {
   demands: Demand[]
-  onAdd: (text: string, owner: string) => void
-  onToggle: (id: number, done: boolean) => void
-  onDelete: (id: number) => void
+  today: number
+  onAdd: (text: string, owner: string, due: string) => void
+  onUpdate: (id: number, patch: DemandPatch) => void
+  onMove: (id: number, direction: -1 | 1) => void
+  onDelete: (demand: Demand) => void
 }
 
-export function Demands({ demands, onAdd, onToggle, onDelete }: Props) {
+export function Demands({ demands, today, onAdd, onUpdate, onMove, onDelete }: Props) {
   const [text, setText] = useState('')
   const [owner, setOwner] = useState('')
-  const open = demands.filter((d) => !d.done).length
-
-  const add = () => {
-    if (!text.trim()) return
-    onAdd(text, owner)
-    setText('')
-  }
+  const [due, setDue] = useState('')
+  const done = demands.filter((d) => d.done).length
 
   return (
-    <Panel title="Who does what" aside={<span className="text-xs text-muted">{open} open</span>}>
-      <ul className="m-0 list-none py-1 pl-0" aria-label="Demands">
-        {demands.map((d) => (
-          <li key={d.id} className="group flex items-center gap-3 px-3.5 py-2">
-            <button
-              onClick={() => onToggle(d.id, !d.done)}
-              aria-label={`${d.done ? 'Mark not done' : 'Mark done'}: ${d.text}`}
-              className={`flex size-5 flex-none items-center justify-center rounded-[5px] border-[1.5px] p-0 ${
-                d.done ? 'border-ok bg-ok' : 'border-box bg-card'
-              }`}
-            >
-              {d.done && (
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" aria-hidden="true">
-                  <path d="m5 12 5 5 9-10" />
-                </svg>
-              )}
-            </button>
-            <span className={`min-w-0 flex-1 ${d.done ? 'text-dim line-through' : ''}`}>{d.text}</span>
-            <span className="flex flex-none items-center gap-1.5 text-xs text-soft">
-              <Avatar name={d.owner} />
-              {d.owner || 'Unassigned'}
-            </span>
-            <button
-              onClick={() => onDelete(d.id)}
-              aria-label={`Remove demand: ${d.text}`}
-              className="flex size-6 flex-none items-center justify-center rounded-md text-muted opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </li>
-        ))}
+    <Card title="Who does what" description={`${demands.length - done} open · ${progressLabel(done, demands.length)}`}>
+      <ul className="m-0 list-none px-3 pb-2 pt-2.5" aria-label="Demands">
+        {demands.map((d, i) => {
+          const info = dueInfo(d.due, d.done, today)
+          return (
+            <li key={d.id} className="flex flex-wrap items-center gap-2 px-2 py-1">
+              <Checkbox checked={d.done} label={`${d.done ? 'Mark not done' : 'Mark done'}: ${d.text}`} onToggle={() => onUpdate(d.id, { done: !d.done })} />
+              <CommitInput
+                aria-label="Demand"
+                value={d.text}
+                required
+                onCommit={(value) => onUpdate(d.id, { text: value })}
+                className={`h-8 min-w-0 flex-[1_1_180px] rounded-lg border border-transparent bg-transparent px-2.5 text-sm hover:border-input ${
+                  d.done ? 'text-faint line-through' : ''
+                }`}
+              />
+              <CommitInput
+                type="date"
+                aria-label={`Due date for ${d.text}`}
+                value={d.due}
+                onCommit={(value) => onUpdate(d.id, { due: value })}
+                className={`${inputClass} h-[30px] w-[136px] text-xs ${info.alert ? `bg-warn-bg ${TONE[info.tone]}` : 'text-soft'}`}
+              />
+              <span className="relative inline-flex">
+                <Avatar name={d.owner} className="absolute left-[5px] top-[5px]" />
+                <CommitInput
+                  aria-label={`Responsible for ${d.text}`}
+                  value={d.owner}
+                  list="people-list"
+                  placeholder="Unassigned"
+                  onCommit={(value) => onUpdate(d.id, { owner: value })}
+                  className={`${inputClass} h-[30px] w-[142px] rounded-full pl-[30px] text-xs`}
+                />
+              </span>
+              <span className="flex">
+                <Button variant="ghost" size="icon-xs" aria-label={`Move up: ${d.text}`} disabled={i === 0} onClick={() => onMove(d.id, -1)}>
+                  <Icon name="chevronUp" size={14} />
+                </Button>
+                <Button variant="ghost" size="icon-xs" aria-label={`Move down: ${d.text}`} disabled={i === demands.length - 1} onClick={() => onMove(d.id, 1)}>
+                  <Icon name="chevronDown" size={14} />
+                </Button>
+                <Button variant="ghost" size="icon-xs" aria-label={`Delete: ${d.text}`} onClick={() => onDelete(d)}>
+                  <Icon name="trash" size={14} />
+                </Button>
+              </span>
+            </li>
+          )
+        })}
+        {demands.length === 0 && <li className="p-2 text-[13px] text-muted-foreground">No demands yet. Add the first one below.</li>}
       </ul>
       <form
-        className="flex flex-wrap gap-2 border-t border-hair px-3.5 py-2.5"
+        className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3.5"
         onSubmit={(e) => {
           e.preventDefault()
-          add()
+          if (!text.trim()) return
+          onAdd(text, owner, due)
+          setText('')
         }}
       >
-        <input
-          aria-label="New demand"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Add a demand…"
-          className="h-[34px] min-w-[200px] flex-1 rounded-lg border border-field px-2.5 text-[13px]"
-        />
-        <label className="flex h-[34px] items-center gap-2 rounded-[17px] border border-field bg-card pl-[5px] pr-2 text-xs">
-          <Avatar name={owner} size={24} />
-          <span className="text-muted">Responsible</span>
-          <input
-            aria-label="Responsible"
-            value={owner}
-            onChange={(e) => setOwner(e.target.value)}
-            placeholder="Any name"
-            className="w-[120px] bg-transparent text-xs font-semibold"
-          />
-        </label>
-        <button type="submit" className="h-[34px] rounded-lg border border-ink bg-card px-3.5 text-[13px] font-semibold">
+        <input aria-label="New demand" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a demand…" className={`${inputClass} h-8 min-w-0 flex-[1_1_200px] bg-transparent text-[13px]`} />
+        <input type="date" aria-label="Due date for the new demand" value={due} onChange={(e) => setDue(e.target.value)} className={`${inputClass} h-8 w-[140px] bg-transparent text-xs`} />
+        <span className="relative inline-flex">
+          <Avatar name={owner} className="absolute left-1.5 top-1.5" />
+          <input aria-label="Responsible" value={owner} list="people-list" onChange={(e) => setOwner(e.target.value)} placeholder="Responsible" className={`${inputClass} h-8 w-[150px] bg-transparent pl-8 text-[13px]`} />
+        </span>
+        <Button type="submit" size="sm">
           Add
-        </button>
+        </Button>
       </form>
-    </Panel>
+    </Card>
   )
 }

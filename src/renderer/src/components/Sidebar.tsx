@@ -1,125 +1,166 @@
-import { useState } from 'react'
-import type { ProjectSummary } from '@shared/types'
+import { STATUSES, type ProjectDetail } from '@shared/types'
+import { inFilter, titleOf, weekItems, people, type Filter, type Sort } from '../lib/projects'
+import { schedule } from '../lib/schedule'
 import { STATUS_STYLE } from '../lib/status'
 import { Avatar } from './Avatar'
+import { Icon } from './Icon'
+import { Button, Dot, inputClass, rowButtonClass, Select, Switch } from './ui'
 
-const FILTERS = [
-  { key: 'all', label: 'All', match: () => true },
-  { key: 'active', label: 'Active', match: (p: ProjectSummary) => p.status !== 'Done' },
-  { key: 'blocked', label: 'Blocked', match: (p: ProjectSummary) => p.status === 'Blocked' },
-  { key: 'done', label: 'Done', match: (p: ProjectSummary) => p.status === 'Done' }
+export type View = 'projects' | 'week' | 'timeline' | 'people'
+
+const VIEWS = [
+  { key: 'projects', label: 'Projects', icon: 'list' },
+  { key: 'week', label: 'This week', icon: 'calendar' },
+  { key: 'timeline', label: 'Timeline', icon: 'timeline' },
+  { key: 'people', label: 'People', icon: 'people' }
+] as const
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  ...STATUSES.map((s) => ({ key: s, label: s })),
+  { key: 'archived', label: 'Archived' }
 ]
 
 interface Props {
-  projects: ProjectSummary[]
+  projects: ProjectDetail[]
+  /** The filtered and sorted list to show */
+  visible: ProjectDetail[]
+  today: number
+  view: View
   selectedId: number | null
+  query: string
+  filter: Filter
+  sort: Sort
   dark: boolean
+  onView: (view: View) => void
   onSelect: (id: number) => void
   onCreate: () => void
+  onQuery: (query: string) => void
+  onFilter: (filter: Filter) => void
+  onSort: (sort: Sort) => void
   onToggleTheme: () => void
 }
 
-export function Sidebar({ projects, selectedId, dark, onSelect, onCreate, onToggleTheme }: Props) {
-  const [query, setQuery] = useState('')
-  const [filterKey, setFilterKey] = useState('all')
+const groupLabel = 'm-0 mt-1.5 flex h-7 flex-none items-center px-2 text-xs font-medium text-muted-foreground'
 
-  const filter = FILTERS.find((f) => f.key === filterKey)!
-  const needle = query.trim().toLowerCase()
-  const visible = projects.filter((p) => filter.match(p) && (!needle || p.title.toLowerCase().includes(needle)))
+export function Sidebar(props: Props) {
+  const { projects, visible, today, view, selectedId, query, filter, sort, dark } = props
+  const active = projects.filter((p) => !p.archived)
+  const week = weekItems(projects, today)
+  const overdue = week.filter((i) => i.day < today).length
+  const counts: Record<View, string> = {
+    projects: String(active.length),
+    week: overdue ? `${overdue} overdue` : String(week.length),
+    timeline: String(active.filter((p) => p.start && p.due).length),
+    people: String(people(projects, today).length)
+  }
 
   return (
-    <aside className="flex min-h-0 flex-col gap-3.5 border-r border-line bg-side px-3 py-4">
-      <div className="flex items-center gap-2.5 px-1.5">
-        <div className="flex size-7 items-center justify-center rounded-[7px] bg-ink text-[13px] font-bold text-bg">D</div>
-        <div className="flex flex-col">
-          <span className="text-[15px] font-semibold">Demands</span>
-          <span className="text-[11px] text-muted">Local workspace · no account</span>
+    <aside className="flex min-h-0 flex-col gap-2 overflow-y-auto border-r border-border bg-sidebar p-3">
+      <div className="flex items-center gap-2.5 px-2 pb-2.5 pt-1.5">
+        <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">D</div>
+        <div className="flex flex-col leading-tight">
+          <span className="text-sm font-semibold">Demands</span>
+          <span className="text-xs text-muted-foreground">Local workspace</span>
         </div>
       </div>
 
-      <button
-        onClick={onCreate}
-        className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-ink font-semibold text-bg"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
+      <Button size="sm" onClick={props.onCreate}>
+        <Icon name="plus" />
         New project
-      </button>
+      </Button>
 
-      <label className="flex h-[34px] items-center gap-2 rounded-lg border border-field bg-card px-2.5">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <input
-          aria-label="Search projects"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search projects"
-          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-        />
-      </label>
-
-      <div className="flex flex-wrap gap-1">
-        {FILTERS.map((f) => (
+      <p className={groupLabel}>Views</p>
+      <nav aria-label="Views" className="flex flex-col gap-0.5">
+        {VIEWS.map((v) => (
           <button
-            key={f.key}
-            aria-pressed={f.key === filterKey}
-            onClick={() => setFilterKey(f.key)}
-            className={`h-7 rounded-md border px-2.5 text-xs font-medium ${
-              f.key === filterKey ? 'border-field bg-card' : 'border-transparent'
-            }`}
+            key={v.key}
+            onClick={() => props.onView(v.key)}
+            aria-current={view === v.key ? 'page' : undefined}
+            className={`${rowButtonClass} min-h-8 px-2 py-1.5 text-sm ${view === v.key ? 'bg-sidebar-accent font-medium' : ''}`}
           >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      <nav aria-label="Projects" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
-        {visible.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => onSelect(p.id)}
-            aria-current={p.id === selectedId ? 'true' : undefined}
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left ${p.id === selectedId ? 'bg-sel' : ''}`}
-          >
-            <span className={`size-2 flex-none rounded-full ${STATUS_STYLE[p.status].dot}`} />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className={`truncate ${p.id === selectedId ? 'font-semibold' : 'font-medium'}`}>{p.title || 'Untitled project'}</span>
-              <span className="text-[11px] text-muted">
-                {p.status} · {p.openDemands} open
-              </span>
+            <Icon name={v.icon} />
+            <span>{v.label}</span>
+            <span className={`ml-auto text-xs font-medium tabular-nums ${v.key === 'week' && overdue ? 'text-warn' : 'text-muted-foreground'}`}>
+              {counts[v.key]}
             </span>
-            <Avatar name={p.owner} />
           </button>
         ))}
-        {projects.length === 0 && <p className="m-0 px-2.5 py-2 text-xs text-muted">No projects yet.</p>}
-        {projects.length > 0 && visible.length === 0 && <p className="m-0 px-2.5 py-2 text-xs text-muted">No projects match.</p>}
       </nav>
 
-      <button
-        onClick={onToggleTheme}
-        className="flex h-[34px] items-center gap-2 rounded-lg border border-field bg-card px-2.5 text-xs font-medium text-soft"
-      >
-        {dark ? (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-          </svg>
-        ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
-          </svg>
-        )}
-        {dark ? 'Switch to light theme' : 'Switch to dark theme'}
-      </button>
+      <p className={groupLabel}>Projects</p>
+      <div className="flex min-w-0 flex-col gap-2 px-0.5">
+        <label className="relative block">
+          <Icon name="search" size={14} className="absolute left-2.5 top-[9px] opacity-55" />
+          <input
+            aria-label="Search projects or people"
+            value={query}
+            onChange={(e) => props.onQuery(e.target.value)}
+            placeholder="Search projects or people"
+            className={`${inputClass} h-8 w-full bg-card pl-[30px] text-[13px]`}
+          />
+        </label>
+        <div role="group" aria-label="Filter by status" className="-mx-0.5 flex gap-1 overflow-x-auto px-0.5 pb-1.5 pt-0.5 [scrollbar-width:thin]">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              aria-pressed={f.key === filter}
+              onClick={() => props.onFilter(f.key)}
+              className={`flex h-[26px] flex-none items-center gap-1.5 rounded-md border px-2 text-xs font-medium ${
+                f.key === filter ? 'border-input bg-card shadow-xs' : 'border-transparent hover:bg-accent'
+              }`}
+            >
+              {f.key !== 'all' && f.key !== 'archived' && <Dot className={`size-[7px] ${STATUS_STYLE[f.key].dot}`} />}
+              {f.label}
+              <span className="text-[11px] tabular-nums text-muted-foreground">{projects.filter((p) => inFilter(p, f.key)).length}</span>
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          Sort by
+          <Select wrapperClass="flex-1" className="h-7 px-2.5 text-xs text-foreground" value={sort} onChange={(e) => props.onSort(e.target.value as Sort)}>
+            <option value="created">Created</option>
+            <option value="due">Due date</option>
+            <option value="status">Status</option>
+            <option value="updated">Last updated</option>
+          </Select>
+        </label>
+      </div>
 
-      <div className="flex items-center gap-2 border-t border-line px-1.5 pt-2 text-[11px] text-muted">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="12" rx="2" />
-          <path d="M8 20h8M12 16v4" />
-        </svg>
+      <nav aria-label="Projects" className="mt-1 flex flex-1 flex-col gap-0.5">
+        {visible.map((p) => {
+          const when = schedule(p, today)
+          const current = p.id === selectedId
+          return (
+            <button
+              key={p.id}
+              onClick={() => props.onSelect(p.id)}
+              aria-current={current ? 'true' : undefined}
+              className={`${rowButtonClass} px-2 py-[7px] ${current ? 'bg-sidebar-accent' : ''}`}
+            >
+              <Dot className={STATUS_STYLE[p.status].dot} />
+              <span className="flex min-w-0 flex-1 flex-col gap-px">
+                <span className={`truncate text-[13px] ${current ? 'font-semibold' : 'font-medium'}`}>{titleOf(p)}</span>
+                <span className={`text-[11px] ${when.tone === 'warn' ? 'text-warn' : 'text-muted-foreground'}`}>
+                  {p.status} · {when.short}
+                </span>
+              </span>
+              <Avatar name={p.owner} />
+            </button>
+          )
+        })}
+        {visible.length === 0 && (
+          <p className="m-0 p-2 text-xs text-muted-foreground">{projects.length === 0 ? 'No projects yet.' : 'No projects match.'}</p>
+        )}
+      </nav>
+
+      <div className="flex items-center gap-2.5 border-t border-border px-2 pb-1.5 pt-3.5 text-[13px] font-medium">
+        <Icon name="moon" />
+        <span className="flex-1">Dark mode</span>
+        <Switch label="Dark mode" checked={dark} onToggle={props.onToggleTheme} />
+      </div>
+      <div className="flex items-center gap-2 px-2 pb-1 text-[11px] text-muted-foreground">
+        <Icon name="monitor" size={14} />
         All data is saved on this computer
       </div>
     </aside>

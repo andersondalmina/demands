@@ -1,11 +1,13 @@
 import { avatarColor, initials } from '../lib/people'
 
-export function Avatar({ name, size = 22 }: { name: string; size?: number }) {
+const SIZES = { sm: 'size-5 text-[9px]', md: 'size-8 text-[11px]', lg: 'size-12 text-base' }
+
+export function Avatar({ name, size = 'sm', className = '' }: { name: string; size?: keyof typeof SIZES; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex flex-none items-center justify-center rounded-full font-semibold text-white"
-      style={{ width: size, height: size, background: avatarColor(name), fontSize: size <= 22 ? 10 : 11 }}
+      className={`flex flex-none items-center justify-center rounded-full font-semibold text-white ${SIZES[size]} ${className}`}
+      style={{ background: avatarColor(name) }}
     >
       {initials(name)}
     </span>

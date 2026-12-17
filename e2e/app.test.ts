@@ -22,7 +22,7 @@ async function launch(): Promise<Page> {
     env: { ...process.env, DEMANDS_DB: join(dir, 'demands.db') }
   })
   const page = await app.firstWindow()
-  await page.getByRole('button', { name: 'New project' }).waitFor()
+  await page.getByRole('button', { name: 'New project' }).first().waitFor()
   return page
 }
 
@@ -34,16 +34,16 @@ describe('Electron app', () => {
     expect(await page.evaluate(() => typeof (window as never as { require?: unknown }).require)).toBe('undefined')
     expect(await page.evaluate(() => typeof window.api.listProjects)).toBe('function')
 
-    await page.getByRole('button', { name: 'New project' }).click()
+    await page.getByRole('button', { name: 'New project' }).first().click()
     await page.getByLabel('Project title').fill('Supplier portal')
-    await page.getByLabel('Owner').fill('Ana Souza')
+    await page.getByLabel('Owner', { exact: true }).fill('Ana Souza')
     await page.getByLabel('Description in markdown').fill('## Goal\nShip **it**')
-    await page.getByLabel('New demand').fill('Export list')
-    await page.getByLabel('Responsible').fill('Bruno Lima')
-    await page.getByRole('button', { name: 'Add' }).click()
+    await page.getByLabel('New demand', { exact: true }).fill('Export list')
+    await page.getByLabel('Responsible', { exact: true }).fill('Bruno Lima')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
     await page.getByLabel('Write an update').fill('Kickoff done')
     await page.getByRole('button', { name: 'Post update' }).click()
-    await page.getByText('Kickoff done').waitFor()
+    await page.getByRole('list', { name: 'Updates' }).getByText('Kickoff done').waitFor()
 
     await page.getByRole('button', { name: 'Preview' }).click()
     await page.getByRole('heading', { name: 'Goal' }).waitFor()
@@ -54,10 +54,10 @@ describe('Electron app', () => {
 
     const again = await launch()
     await again.getByRole('navigation', { name: 'Projects' }).getByText('Supplier portal').waitFor()
-    expect(await again.getByLabel('Owner').inputValue()).toBe('Ana Souza')
-    await again.getByText('Export list').waitFor()
-    await again.getByText('Bruno Lima').waitFor()
-    await again.getByText('Kickoff done').waitFor()
+    expect(await again.getByLabel('Owner', { exact: true }).inputValue()).toBe('Ana Souza')
+    expect(await again.getByLabel('Demand', { exact: true }).inputValue()).toBe('Export list')
+    expect(await again.getByLabel('Responsible for Export list').inputValue()).toBe('Bruno Lima')
+    await again.getByRole('list', { name: 'Updates' }).getByText('Kickoff done').waitFor()
     await again.getByRole('heading', { name: 'Goal' }).waitFor()
   })
 })
