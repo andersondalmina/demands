@@ -1,0 +1,151 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Light is the default; .dark on <html> swaps them. */
+:root {
+  --bg: #fafaf9;
+  --ink: #1c1c1a;
+  --side: #f1f1ee;
+  --line: #e2e2de;
+  --hair: #ececec;
+  --field: #dcdcd7;
+  --muted: #5e5e58;
+  --soft: #3f3f3b;
+  --card: #ffffff;
+  --sel: #e3e3de;
+  --well: #fcfcfb;
+  --accent: #2f5bd3;
+  --accent-ink: #1e3f9e;
+  --ok: #2e6b4e;
+  --quote-bg: #fbf3e7;
+  --quote-ink: #5a3a10;
+  --box: #8f8b80;
+  --dim: #6b6b65;
+  --tick: #a8a69e;
+  --st-progress-bg: #e3eafb;
+  --st-progress-fg: #1e3f9e;
+  --st-progress-dot: #2f5bd3;
+  --st-waiting-bg: #efede6;
+  --st-waiting-fg: #4a4842;
+  --st-waiting-dot: #8f8b80;
+  --st-blocked-bg: #fbe6d6;
+  --st-blocked-fg: #7e3605;
+  --st-blocked-dot: #d9670f;
+  --st-done-bg: #ddf0e5;
+  --st-done-fg: #1f5c40;
+  --st-done-dot: #2e6b4e;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #141413;
+  --ink: #ecece8;
+  --side: #1b1b1a;
+  --line: #2e2e2c;
+  --hair: #2a2a28;
+  --field: #3a3a37;
+  --muted: #a3a29b;
+  --soft: #c9c8c1;
+  --card: #1f1f1e;
+  --sel: #2c2c2a;
+  --well: #191918;
+  --accent-ink: #8fb0ff;
+  --ok: #3d8a65;
+  --quote-bg: #2e2414;
+  --quote-ink: #e8c792;
+  --box: #77756d;
+  --dim: #8a8982;
+  --tick: #5e5d57;
+  --st-progress-bg: #1e2a4a;
+  --st-progress-fg: #8fb0ff;
+  --st-waiting-bg: #2e2d29;
+  --st-waiting-fg: #cfccc2;
+  --st-waiting-dot: #77756d;
+  --st-blocked-bg: #3d2414;
+  --st-blocked-fg: #f5a66a;
+  --st-done-bg: #173326;
+  --st-done-fg: #7fd1a6;
+  --st-done-dot: #3d8a65;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-side: var(--side);
+  --color-line: var(--line);
+  --color-hair: var(--hair);
+  --color-field: var(--field);
+  --color-muted: var(--muted);
+  --color-soft: var(--soft);
+  --color-card: var(--card);
+  --color-sel: var(--sel);
+  --color-well: var(--well);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-ok: var(--ok);
+  --color-quote-bg: var(--quote-bg);
+  --color-quote-ink: var(--quote-ink);
+  --color-box: var(--box);
+  --color-dim: var(--dim);
+  --color-tick: var(--tick);
+  --color-st-progress-bg: var(--st-progress-bg);
+  --color-st-progress-fg: var(--st-progress-fg);
+  --color-st-progress-dot: var(--st-progress-dot);
+  --color-st-waiting-bg: var(--st-waiting-bg);
+  --color-st-waiting-fg: var(--st-waiting-fg);
+  --color-st-waiting-dot: var(--st-waiting-dot);
+  --color-st-blocked-bg: var(--st-blocked-bg);
+  --color-st-blocked-fg: var(--st-blocked-fg);
+  --color-st-blocked-dot: var(--st-blocked-dot);
+  --color-st-done-bg: var(--st-done-bg);
+  --color-st-done-fg: var(--st-done-fg);
+  --color-st-done-dot: var(--st-done-dot);
+}
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-sm text-ink antialiased;
+    margin: 0;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+/* Rendered markdown (description). */
+.md {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md h1 { font-size: 20px; font-weight: 700; margin: 14px 0 4px; }
+.md h2 { font-size: 16px; font-weight: 650; margin: 14px 0 4px; }
+.md h3 { font-size: 14px; font-weight: 650; margin: 10px 0 2px; }
+.md p { margin: 2px 0; }
+.md ul, .md ol { margin: 2px 0; padding-left: 22px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md ul.contains-task-list { list-style: none; padding-left: 4px; }
+.md li { margin: 1px 0; }
+.md input[type='checkbox'] { margin-right: 8px; accent-color: var(--accent); }
+.md blockquote { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--quote-bg); color: var(--quote-ink); font-size: 13px; line-height: 1.5; }
+.md code { font-family: var(--font-mono); font-size: 12px; background: var(--side); padding: 1px 5px; border-radius: 4px; }
+.md pre { background: var(--side); padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md a { color: var(--accent-ink); text-decoration: underline; }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+.md table { border-collapse: collapse; margin: 8px 0; }
+.md th, .md td { border: 1px solid var(--line); padding: 4px 8px; }
